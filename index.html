@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GambleGuard AI</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;}
+:root{
+  --bg:#02040b;--bg1:#04080f;--bg2:#070d1a;
+  --g:#00ff87;--g2:#00e676;
+  --text:#c8dff0;--muted:rgba(200,223,240,0.32);
+  --bord:rgba(0,255,135,0.07);--bord2:rgba(0,255,135,0.18);
+}
+html{scroll-behavior:smooth;}
+body{background:var(--bg);color:var(--text);font-family:"DM Mono",monospace;overflow-x:hidden;cursor:none;}
+
+/* NOISE */
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:9000;opacity:.4;
+background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");}
+
+#bgCanvas{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:0;}
+
+/* CURSOR */
+#CUR{position:fixed;pointer-events:none;z-index:9999;top:0;left:0;}
+.c-ring{position:absolute;width:36px;height:36px;border:1.5px solid var(--g);border-radius:50%;transform:translate(-50%,-50%);transition:width .18s,height .18s,opacity .2s;opacity:.55;box-shadow:0 0 14px rgba(0,255,135,0.15);}
+.c-dot{position:absolute;width:4px;height:4px;background:var(--g);border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 8px var(--g);}
+.c-h{position:absolute;width:10px;height:1px;background:rgba(0,255,135,0.4);transform:translate(-50%,-50%);}
+.c-v{position:absolute;width:1px;height:10px;background:rgba(0,255,135,0.4);transform:translate(-50%,-50%);}
+
+/* NAV */
+nav{position:fixed;top:0;left:0;right:0;height:62px;display:flex;align-items:center;justify-content:space-between;padding:0 48px;
+border-bottom:1px solid var(--bord);background:rgba(2,4,11,0.85);backdrop-filter:blur(28px);z-index:500;}
+.n-brand{display:flex;align-items:center;gap:12px;font-family:"Syne",sans-serif;font-size:15px;font-weight:700;}
+.n-icon{width:30px;height:30px;border:1px solid var(--bord2);border-radius:7px;display:flex;align-items:center;justify-content:center;background:rgba(0,255,135,0.04);font-size:13px;}
+.n-links{display:flex;gap:32px;}
+.n-links a{font-size:11px;letter-spacing:.5px;color:var(--muted);text-decoration:none;transition:color .2s;}
+.n-links a:hover{color:var(--g);}
+.n-cta{font-family:"Syne",sans-serif;font-size:12px;font-weight:600;padding:9px 22px;border:1px solid var(--bord2);border-radius:6px;color:var(--g);text-decoration:none;letter-spacing:.5px;transition:all .22s;background:rgba(0,255,135,0.04);position:relative;overflow:hidden;}
+.n-cta::before{content:"";position:absolute;inset:0;background:var(--g);transform:translateX(-101%);transition:transform .28s ease;z-index:-1;}
+.n-cta:hover{color:#000;}.n-cta:hover::before{transform:translateX(0);}
+
+/* HERO */
+.hero{min-height:100vh;display:flex;flex-direction:column;justify-content:center;
+padding:130px 48px 80px;max-width:1200px;margin:0 auto;position:relative;z-index:1;}
+.h-tag{display:flex;align-items:center;gap:12px;font-size:10px;letter-spacing:3px;color:var(--g);text-transform:uppercase;margin-bottom:44px;
+opacity:0;animation:fadeUp .8s ease .1s forwards;}
+.h-line{width:28px;height:1px;background:var(--g);}
+.h-status{display:flex;align-items:center;gap:6px;}
+.h-dot{width:5px;height:5px;background:var(--g);border-radius:50%;box-shadow:0 0 8px var(--g);animation:dp 2s infinite;}
+@keyframes dp{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.7)}}
+
+h1{font-family:"Syne",sans-serif;font-size:clamp(50px,8.5vw,115px);font-weight:800;
+line-height:.93;letter-spacing:-3.5px;max-width:920px;
+opacity:0;animation:fadeUp .8s ease .2s forwards;}
+h1 .out{color:transparent;-webkit-text-stroke:1.5px var(--g);}
+h1 .dim{color:rgba(200,223,240,0.15);}
+
+.h-bottom{display:flex;align-items:flex-end;justify-content:space-between;gap:40px;margin-top:48px;
+opacity:0;animation:fadeUp .8s ease .35s forwards;}
+.h-desc{font-size:14px;line-height:1.8;color:var(--muted);max-width:420px;}
+.h-desc b{color:var(--text);font-weight:400;}
+.h-btns{display:flex;flex-direction:column;gap:12px;align-items:flex-end;}
+.btn-main{font-family:"Syne",sans-serif;font-size:14px;font-weight:700;padding:15px 44px;
+background:var(--g);color:#000;border:none;border-radius:6px;text-decoration:none;
+letter-spacing:.3px;transition:all .22s;display:inline-block;}
+.btn-main:hover{background:var(--g2);transform:translateY(-2px);box-shadow:0 14px 44px rgba(0,255,135,0.22);}
+.h-link{font-size:11px;color:var(--muted);text-decoration:none;letter-spacing:.5px;transition:color .2s;}
+.h-link:hover{color:var(--text);}
+
+/* TICKER */
+.ticker-wrap{position:relative;z-index:1;border-top:1px solid var(--bord);border-bottom:1px solid var(--bord);
+background:rgba(0,255,135,0.02);overflow:hidden;padding:13px 0;}
+.ticker{display:flex;animation:tick 22s linear infinite;white-space:nowrap;}
+.t-item{padding:0 36px;font-size:10px;letter-spacing:2.5px;color:var(--muted);text-transform:uppercase;
+display:flex;align-items:center;gap:18px;flex-shrink:0;}
+.t-item em{color:var(--g);font-style:normal;}
+@keyframes tick{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+
+/* METRICS */
+.metrics{position:relative;z-index:1;display:grid;grid-template-columns:repeat(4,1fr);gap:1px;
+background:var(--bord);border-left:1px solid var(--bord);border-right:1px solid var(--bord);
+max-width:1200px;margin:0 auto;}
+.m-item{background:var(--bg);padding:38px 32px;position:relative;overflow:hidden;transition:background .3s;}
+.m-item::before{content:"";position:absolute;top:0;left:0;right:0;height:1px;
+background:linear-gradient(90deg,var(--g),transparent);opacity:0;transition:opacity .3s;}
+.m-item:hover{background:var(--bg1);}.m-item:hover::before{opacity:1;}
+.m-num{font-family:"Syne",sans-serif;font-size:44px;font-weight:800;color:var(--g);line-height:1;margin-bottom:8px;}
+.m-lbl{font-size:10px;letter-spacing:1.5px;color:var(--muted);text-transform:uppercase;}
+
+/* SECTIONS */
+.sec{position:relative;z-index:1;max-width:1200px;margin:0 auto;padding:100px 48px;}
+.sec-label{font-size:10px;letter-spacing:3px;color:var(--g);text-transform:uppercase;margin-bottom:18px;
+display:flex;align-items:center;gap:12px;}
+.sec-label::before{content:"";width:20px;height:1px;background:var(--g);}
+.sec-title{font-family:"Syne",sans-serif;font-size:clamp(30px,4vw,50px);font-weight:800;
+letter-spacing:-1px;line-height:1.05;margin-bottom:56px;}
+.sec-title em{font-style:normal;color:var(--g);}
+
+/* MODULE CARDS */
+.mods{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+.mod{background:var(--bg1);border:1px solid var(--bord);border-radius:12px;padding:36px;
+position:relative;overflow:hidden;transition:border-color .3s,transform .3s;}
+.mod:hover{border-color:var(--bord2);transform:translateY(-3px);}
+.mod::after{content:"";position:absolute;top:-50px;right:-50px;width:140px;height:140px;border-radius:50%;
+background:radial-gradient(circle,rgba(0,255,135,0.05),transparent 70%);pointer-events:none;opacity:0;transition:opacity .3s;}
+.mod:hover::after{opacity:1;}
+.mod-n{font-size:10px;letter-spacing:2px;color:rgba(0,255,135,0.35);text-transform:uppercase;margin-bottom:14px;}
+.mod-ico{width:46px;height:46px;border:1px solid var(--bord2);border-radius:10px;display:flex;align-items:center;
+justify-content:center;font-size:20px;margin-bottom:18px;background:rgba(0,255,135,0.03);}
+.mod-t{font-family:"Syne",sans-serif;font-size:19px;font-weight:700;margin-bottom:11px;}
+.mod-d{font-size:12px;color:var(--muted);line-height:1.75;}
+.mod-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:18px;}
+.tag{font-size:9px;letter-spacing:1px;padding:4px 10px;border:1px solid var(--bord);border-radius:3px;
+color:rgba(0,255,135,0.45);text-transform:uppercase;}
+
+/* BIG CARD */
+.big{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;background:var(--bg1);
+border:1px solid var(--bord);border-radius:12px;overflow:hidden;}
+.big-txt{padding:48px;}
+.big-vis{background:var(--bg2);border-left:1px solid var(--bord);display:flex;align-items:center;
+justify-content:center;position:relative;overflow:hidden;min-height:260px;}
+.big-vis canvas{width:100%;height:110px;}
+
+/* FLOW */
+.flow{display:flex;gap:0;position:relative;margin-top:52px;}
+.flow::before{content:"";position:absolute;top:23px;left:24px;right:24px;height:1px;
+background:linear-gradient(90deg,transparent,var(--bord2),transparent);}
+.fl{flex:1;padding:0 14px;}
+.fl-num{width:46px;height:46px;border:1px solid var(--bord2);border-radius:10px;
+display:flex;align-items:center;justify-content:center;font-family:"Syne",sans-serif;
+font-size:13px;font-weight:700;color:var(--g);background:var(--bg);margin-bottom:18px;position:relative;z-index:1;}
+.fl-t{font-family:"Syne",sans-serif;font-size:15px;font-weight:700;margin-bottom:8px;}
+.fl-d{font-size:11px;color:var(--muted);line-height:1.7;}
+
+/* CTA */
+.cta-wrap{position:relative;z-index:1;max-width:1104px;margin:0 auto 80px;padding:0 48px;}
+.cta{padding:80px;border:1px solid var(--bord);border-radius:16px;background:var(--bg1);
+text-align:center;position:relative;overflow:hidden;}
+.cta::before{content:"";position:absolute;top:-80px;left:50%;transform:translateX(-50%);
+width:360px;height:360px;background:radial-gradient(circle,rgba(0,255,135,0.09),transparent 70%);pointer-events:none;}
+.cta::after{content:"";position:absolute;inset:1px;border-radius:15px;
+background:linear-gradient(135deg,rgba(0,255,135,0.025),transparent 50%);pointer-events:none;}
+.cta-badge{display:inline-flex;align-items:center;gap:8px;font-size:10px;letter-spacing:2px;
+text-transform:uppercase;color:var(--g);margin-bottom:22px;}
+.cb-dot{width:5px;height:5px;background:var(--g);border-radius:50%;animation:dp 2s infinite;}
+.cta h2{font-family:"Syne",sans-serif;font-size:clamp(28px,4vw,50px);font-weight:800;
+letter-spacing:-1px;margin-bottom:14px;position:relative;z-index:1;}
+.cta p{font-size:13px;color:var(--muted);margin-bottom:38px;position:relative;z-index:1;}
+
+/* FOOTER */
+footer{position:relative;z-index:1;border-top:1px solid var(--bord);padding:30px 48px;
+display:flex;align-items:center;justify-content:space-between;}
+.ft-brand{font-family:"Syne",sans-serif;font-size:13px;font-weight:700;display:flex;align-items:center;gap:10px;}
+.ft-links{display:flex;gap:24px;}
+.ft-links a{font-size:11px;color:var(--muted);text-decoration:none;transition:color .2s;}
+.ft-links a:hover{color:var(--g);}
+.ft-copy{font-size:10px;color:rgba(200,223,240,0.18);}
+
+/* ROBOT MASCOT */
+.robot-wrap{position:fixed;bottom:28px;right:28px;z-index:800;display:flex;flex-direction:column;align-items:flex-end;gap:12px;}
+
+.robot-bubble{background:var(--bg1);border:1px solid var(--bord2);border-radius:12px 12px 0 12px;
+padding:14px 18px;max-width:240px;font-size:11px;line-height:1.6;color:var(--text);
+box-shadow:0 8px 32px rgba(0,0,0,0.5),0 0 0 1px var(--bord);
+opacity:0;transform:translateY(10px) scale(.95);transition:all .4s cubic-bezier(.175,.885,.32,1.275);}
+.robot-bubble.show{opacity:1;transform:translateY(0) scale(1);}
+.rb-title{font-size:9px;letter-spacing:2px;color:var(--g);text-transform:uppercase;margin-bottom:6px;}
+
+/* THE ROBOT — CSS 3D style */
+.robot-body{
+  width:60px;height:60px;
+  cursor:pointer;
+  position:relative;
+  transition:transform .3s;
+  animation:robotFloat 4s ease-in-out infinite;
+}
+.robot-body:hover{transform:scale(1.08);}
+@keyframes robotFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+
+.robot-svg{width:60px;height:60px;filter:drop-shadow(0 0 12px rgba(0,255,135,0.35));}
+
+/* ANIMATIONS */
+@keyframes fadeUp{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:translateY(0)}}
+.reveal{opacity:0;transform:translateY(28px);transition:opacity .7s ease,transform .7s ease;}
+.reveal.vis{opacity:1;transform:translateY(0);}
+
+/* SCROLLBAR */
+::-webkit-scrollbar{width:3px;}
+::-webkit-scrollbar-track{background:var(--bg);}
+::-webkit-scrollbar-thumb{background:rgba(0,255,135,0.18);border-radius:2px;}
+</style>
+</head>
+<body>
+
+<!-- CURSOR -->
+<div id="CUR">
+  <div class="c-ring"></div>
+  <div class="c-dot"></div>
+  <div class="c-h"></div>
+  <div class="c-v"></div>
+</div>
+
+<canvas id="bgCanvas"></canvas>
+
+<!-- NAV -->
+<nav>
+  <div class="n-brand">
+    <div class="n-icon">⊕</div>
+    GambleGuard
+  </div>
+  <div class="n-links">
+    <a href="#modules">Система</a>
+    <a href="#flow">Как работает</a>
+    <a href="/dashboard">Врачам</a>
+  </div>
+  <a href="/game" class="n-cta">Начать диагностику →</a>
+</nav>
+
+<!-- HERO -->
+<section style="position:relative;z-index:1;">
+  <div class="hero">
+    <div class="h-tag">
+      <div class="h-line"></div>
+      <div class="h-status"><div class="h-dot"></div>Система активна</div>
+      <div class="h-line"></div>
+      ИИ-диагностика / v2.4 / медицинская технология
+    </div>
+    <h1>ДИАГНОСТИКА<br><span class="out">НОВОГО</span><br><span class="dim">ПОКОЛЕНИЯ</span></h1>
+    <div class="h-bottom">
+      <p class="h-desc">
+        Многомодальный ИИ анализирует <b>поведение</b> и <b>биометрию</b> в реальном времени. Без опросников. Пациент просто играет — система делает всё остальное.
+      </p>
+      <div class="h-btns">
+        <a href="/game" class="btn-main">Начать диагностику</a>
+        <a href="/dashboard" class="h-link">Панель врача →</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- TICKER -->
+<div class="ticker-wrap">
+  <div class="ticker">
+    <div class="t-item">Поведенческий анализ <em>✦</em></div>
+    <div class="t-item">Биометрия Arduino <em>✦</em></div>
+    <div class="t-item">Random Forest ML <em>✦</em></div>
+    <div class="t-item">КПТ-терапия Llama 3 <em>✦</em></div>
+    <div class="t-item">Telegram Bot <em>✦</em></div>
+    <div class="t-item">Дашборд врача <em>✦</em></div>
+    <div class="t-item">Deep Learning <em>✦</em></div>
+    <div class="t-item">Data Mining <em>✦</em></div>
+    <div class="t-item">Поведенческий анализ <em>✦</em></div>
+    <div class="t-item">Биометрия Arduino <em>✦</em></div>
+    <div class="t-item">Random Forest ML <em>✦</em></div>
+    <div class="t-item">КПТ-терапия Llama 3 <em>✦</em></div>
+    <div class="t-item">Telegram Bot <em>✦</em></div>
+    <div class="t-item">Дашборд врача <em>✦</em></div>
+    <div class="t-item">Deep Learning <em>✦</em></div>
+    <div class="t-item">Data Mining <em>✦</em></div>
+  </div>
+</div>
+
+<!-- METRICS -->
+<div class="metrics reveal">
+  <div class="m-item"><div class="m-num">10+</div><div class="m-lbl">Поведенческих признаков</div></div>
+  <div class="m-item"><div class="m-num">4</div><div class="m-lbl">Уровня зависимости</div></div>
+  <div class="m-item"><div class="m-num">&lt;5 мин</div><div class="m-lbl">Время диагностики</div></div>
+  <div class="m-item"><div class="m-num">Real-time</div><div class="m-lbl">Анализ пульса</div></div>
+</div>
+
+<!-- MODULES -->
+<section class="sec" id="modules">
+  <div class="sec-label">Архитектура системы</div>
+  <div class="sec-title">4 модуля<br><em>диагностики и лечения</em></div>
+  <div class="mods reveal">
+    <div class="mod">
+      <div class="mod-n">Модуль 01</div>
+      <div class="mod-ico">🎮</div>
+      <div class="mod-t">Поведенческий анализ</div>
+      <div class="mod-d">Диагностическая игра скрытно собирает 7 признаков. Импульсивность, погоня за проигрышем, эскалация ставок, скорость принятия решений.</div>
+      <div class="mod-tags"><span class="tag">Data Mining</span><span class="tag">Behavioral AI</span></div>
+    </div>
+    <div class="mod">
+      <div class="mod-n">Модуль 02</div>
+      <div class="mod-ico">🤖</div>
+      <div class="mod-t">ML-классификация</div>
+      <div class="mod-d">Random Forest модель обрабатывает 10 признаков. 4 класса риска с объяснением важности каждого фактора. Обучена на клинических паттернах.</div>
+      <div class="mod-tags"><span class="tag">Machine Learning</span><span class="tag">Random Forest</span></div>
+    </div>
+    <div class="big reveal">
+      <div class="big-txt">
+        <div class="mod-n">Модуль 03 + 04</div>
+        <div class="mod-t" style="font-family:Syne,sans-serif;font-size:22px;font-weight:700;margin-bottom:13px;">Биометрия + ИИ-терапевт</div>
+        <div class="mod-d" style="font-size:13px;">Arduino с датчиком пульса подключается через USB прямо в браузере без драйверов. ИИ анализирует вариабельность сердечного ритма и пиковое возбуждение в реальном времени.<br><br>После диагностики Llama 3 ведёт персонализированные КПТ-сессии. Telegram-бот автоматически уведомляет родителей.</div>
+        <div class="mod-tags" style="margin-top:22px;"><span class="tag">IoT Arduino</span><span class="tag">Web Serial</span><span class="tag">LLM КПТ</span><span class="tag">Telegram Bot</span></div>
+      </div>
+      <div class="big-vis">
+        <canvas id="ecgC"></canvas>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FLOW -->
+<section class="sec" id="flow" style="padding-top:0;">
+  <div class="sec-label">Путь пациента</div>
+  <div class="sec-title">От игры до<br><em>результата — 5 минут</em></div>
+  <div class="flow reveal">
+    <div class="fl"><div class="fl-num">01</div><div class="fl-t">Регистрация</div><div class="fl-d">Имя, возраст. Опционально — Arduino с датчиком пульса через USB.</div></div>
+    <div class="fl"><div class="fl-num">02</div><div class="fl-t">Игровая сессия</div><div class="fl-d">10 раундов игры Aviator. ИИ скрытно собирает поведенческие паттерны.</div></div>
+    <div class="fl"><div class="fl-num">03</div><div class="fl-t">Анализ ИИ</div><div class="fl-d">ML классифицирует степень риска. Telegram уведомляет родителей.</div></div>
+    <div class="fl"><div class="fl-num">04</div><div class="fl-t">Терапия</div><div class="fl-d">ИИ-терапевт ведёт КПТ-сессии. Врач следит через дашборд.</div></div>
+  </div>
+</section>
+
+<!-- CTA -->
+<div class="cta-wrap">
+  <div class="cta reveal">
+    <div class="cta-badge"><div class="cb-dot"></div>Готово к демонстрации</div>
+    <h2>Начните диагностику<br>прямо сейчас</h2>
+    <p>Займёт около 5 минут. Полностью анонимно. Результат — мгновенно.</p>
+    <a href="/game" class="btn-main" style="font-size:15px;padding:17px 56px;">Начать диагностику →</a>
+  </div>
+</div>
+
+<!-- FOOTER -->
+<footer>
+  <div class="ft-brand"><div style="width:26px;height:26px;border:1px solid var(--bord2);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:12px;">⊕</div>GambleGuard AI</div>
+  <div class="ft-links">
+    <a href="/game">Диагностика</a>
+    <a href="/therapy">Терапия</a>
+    <a href="/dashboard">Врачам</a>
+  </div>
+  <div class="ft-copy">Система диагностики и лечения игровой зависимости</div>
+</footer>
+
+<!-- ROBOT MASCOT -->
+<div class="robot-wrap">
+  <div class="robot-bubble" id="robotBubble">
+    <div class="rb-title">NOVA AI</div>
+    <span id="robotMsg">Привет! Я помогу определить риск игровой зависимости.</span>
+  </div>
+  <div class="robot-body" id="robotBody" onclick="toggleBubble()">
+    <svg class="robot-svg" viewBox="0 0 60 60" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <!-- Antenna -->
+      <line x1="30" y1="8" x2="30" y2="14" stroke="#00ff87" stroke-width="1.5" stroke-linecap="round"/>
+      <circle cx="30" cy="6" r="2.5" fill="#00ff87" opacity="0.9">
+        <animate attributeName="opacity" values="0.9;0.3;0.9" dur="1.8s" repeatCount="indefinite"/>
+        <animate attributeName="r" values="2.5;3.5;2.5" dur="1.8s" repeatCount="indefinite"/>
+      </circle>
+      <!-- Glow antenna -->
+      <circle cx="30" cy="6" r="5" fill="#00ff87" opacity="0.12">
+        <animate attributeName="r" values="5;8;5" dur="1.8s" repeatCount="indefinite"/>
+        <animate attributeName="opacity" values="0.12;0;0.12" dur="1.8s" repeatCount="indefinite"/>
+      </circle>
+      <!-- Head -->
+      <rect x="14" y="14" width="32" height="26" rx="6" fill="#04080f" stroke="#00ff87" stroke-width="1.2" opacity="0.95"/>
+      <!-- Head inner glow -->
+      <rect x="15" y="15" width="30" height="24" rx="5" fill="none" stroke="rgba(0,255,135,0.08)" stroke-width="1"/>
+      <!-- Eyes -->
+      <rect x="18" y="21" width="9" height="6" rx="2" fill="#00ff87" opacity="0.9">
+        <animate attributeName="opacity" values="0.9;1;0.9" dur="3s" repeatCount="indefinite"/>
+      </rect>
+      <rect x="33" y="21" width="9" height="6" rx="2" fill="#00ff87" opacity="0.9">
+        <animate attributeName="opacity" values="0.9;1;0.9" dur="3s" repeatCount="indefinite"/>
+      </rect>
+      <!-- Eye shine -->
+      <rect x="20" y="22" width="3" height="2" rx="1" fill="white" opacity="0.5"/>
+      <rect x="35" y="22" width="3" height="2" rx="1" fill="white" opacity="0.5"/>
+      <!-- Mouth / data display -->
+      <rect x="20" y="31" width="20" height="4" rx="1" fill="none" stroke="rgba(0,255,135,0.4)" stroke-width="1"/>
+      <rect x="21" y="32" width="6" height="2" rx=".5" fill="#00ff87" opacity="0.7">
+        <animate attributeName="width" values="6;14;6;10;6" dur="2s" repeatCount="indefinite"/>
+      </rect>
+      <!-- Body -->
+      <rect x="18" y="42" width="24" height="14" rx="4" fill="#04080f" stroke="#00ff87" stroke-width="1.2" opacity="0.95"/>
+      <!-- Body panels -->
+      <rect x="21" y="45" width="6" height="5" rx="1.5" fill="none" stroke="rgba(0,255,135,0.3)" stroke-width="1"/>
+      <rect x="33" y="45" width="6" height="5" rx="1.5" fill="none" stroke="rgba(0,255,135,0.3)" stroke-width="1"/>
+      <!-- Center light -->
+      <circle cx="30" cy="47" r="2" fill="#00ff87" opacity="0.6">
+        <animate attributeName="opacity" values="0.6;1;0.6" dur="1.2s" repeatCount="indefinite"/>
+      </circle>
+      <!-- Neck -->
+      <rect x="27" y="40" width="6" height="3" rx="1" fill="#04080f" stroke="rgba(0,255,135,0.3)" stroke-width="1"/>
+      <!-- Scanline effect on head -->
+      <rect x="14" y="14" width="32" height="2" rx="0" fill="rgba(0,255,135,0.03)">
+        <animate attributeName="y" values="14;38;14" dur="3s" repeatCount="indefinite"/>
+      </rect>
+    </svg>
+  </div>
+</div>
+
+<script>
+// ── CURSOR ────────────────────────────────────────────────────────────────────
+const cur=document.getElementById("CUR");
+const ring=cur.querySelector(".c-ring");
+const dot=cur.querySelector(".c-dot");
+const ch=cur.querySelector(".c-h");
+const cv=cur.querySelector(".c-v");
+let mx=0,my=0,cx=0,cy=0;
+document.addEventListener("mousemove",e=>{
+  mx=e.clientX;my=e.clientY;
+  dot.style.left=mx+"px";dot.style.top=my+"px";
+  ch.style.left=mx+"px";ch.style.top=my+"px";
+  cv.style.left=mx+"px";cv.style.top=my+"px";
+});
+(function animC(){
+  cx+=(mx-cx)*.1;cy+=(my-cy)*.1;
+  ring.style.left=cx+"px";ring.style.top=cy+"px";
+  requestAnimationFrame(animC);
+})();
+document.querySelectorAll("a,button,.robot-body").forEach(el=>{
+  el.addEventListener("mouseenter",()=>{ring.style.width="52px";ring.style.height="52px";ring.style.opacity=".35";});
+  el.addEventListener("mouseleave",()=>{ring.style.width="36px";ring.style.height="36px";ring.style.opacity=".55";});
+});
+
+// ── BG CANVAS ─────────────────────────────────────────────────────────────────
+const bgC=document.getElementById("bgCanvas");
+const bgX=bgC.getContext("2d");
+bgC.width=innerWidth;bgC.height=innerHeight;
+
+const stars=Array.from({length:150},()=>({
+  x:Math.random()*bgC.width,y:Math.random()*bgC.height,
+  r:Math.random()*.9+.15,o:Math.random()*.35+.05,t:Math.random()*Math.PI*2
+}));
+const glows=Array.from({length:20},()=>({
+  x:Math.random()*bgC.width,y:Math.random()*bgC.height,
+  vx:(Math.random()-.5)*.25,vy:(Math.random()-.5)*.12,
+  r:Math.random()*100+50,o:Math.random()*.04+.01
+}));
+
+function drawBg(){
+  bgX.clearRect(0,0,bgC.width,bgC.height);
+  // Atmospheric glows
+  const g1=bgX.createRadialGradient(bgC.width*.78,bgC.height*.08,0,bgC.width*.78,bgC.height*.08,480);
+  g1.addColorStop(0,"rgba(0,255,135,0.055)");g1.addColorStop(1,"transparent");
+  bgX.fillStyle=g1;bgX.fillRect(0,0,bgC.width,bgC.height);
+  const g2=bgX.createRadialGradient(bgC.width*.12,bgC.height*.82,0,bgC.width*.12,bgC.height*.82,380);
+  g2.addColorStop(0,"rgba(0,160,255,0.04)");g2.addColorStop(1,"transparent");
+  bgX.fillStyle=g2;bgX.fillRect(0,0,bgC.width,bgC.height);
+  // Floating glows
+  glows.forEach(g=>{
+    g.x+=g.vx;g.y+=g.vy;
+    if(g.x<-g.r)g.x=bgC.width+g.r;if(g.x>bgC.width+g.r)g.x=-g.r;
+    if(g.y<-g.r)g.y=bgC.height+g.r;if(g.y>bgC.height+g.r)g.y=-g.r;
+    const gf=bgX.createRadialGradient(g.x,g.y,0,g.x,g.y,g.r);
+    gf.addColorStop(0,"rgba(0,255,135,"+g.o+")");gf.addColorStop(1,"transparent");
+    bgX.fillStyle=gf;bgX.beginPath();bgX.arc(g.x,g.y,g.r,0,Math.PI*2);bgX.fill();
+  });
+  // Stars
+  const t=Date.now()/1000;
+  stars.forEach(s=>{s.t+=.002;const o=s.o*(0.5+0.5*Math.sin(s.t));bgX.beginPath();bgX.arc(s.x,s.y,s.r,0,Math.PI*2);bgX.fillStyle="rgba(200,223,240,"+o+")";bgX.fill();});
+  // Grid
+  bgX.strokeStyle="rgba(0,255,135,0.022)";bgX.lineWidth=1;
+  const gs=50;
+  for(let x=0;x<bgC.width;x+=gs){bgX.beginPath();bgX.moveTo(x,0);bgX.lineTo(x,bgC.height);bgX.stroke();}
+  for(let y=0;y<bgC.height;y+=gs){bgX.beginPath();bgX.moveTo(0,y);bgX.lineTo(bgC.width,y);bgX.stroke();}
+  requestAnimationFrame(drawBg);
+}
+drawBg();
+window.addEventListener("resize",()=>{bgC.width=innerWidth;bgC.height=innerHeight;});
+
+// ── ECG ───────────────────────────────────────────────────────────────────────
+const ec=document.getElementById("ecgC");
+const ex=ec.getContext("2d");
+ec.width=480;ec.height=110;
+let eo=0;
+function ecgW(x){
+  const c=x%100;
+  if(c<35)return Math.sin(c/35*Math.PI)*2;
+  if(c<43)return -28+(c-35)*4;
+  if(c<48)return 100-(c-43)*20;
+  if(c<58)return 0-(c-48)*1.8;
+  if(c<72)return -18+(c-58)*1.2;
+  return Math.sin((c-72)/28*Math.PI)*4;
+}
+function drawECG(){
+  ex.clearRect(0,0,ec.width,ec.height);
+  // Glow fill
+  ex.beginPath();
+  for(let i=0;i<ec.width;i++){const y=ec.height/2-ecgW(i+eo);i===0?ex.moveTo(i,y):ex.lineTo(i,y);}
+  ex.lineTo(ec.width,ec.height);ex.lineTo(0,ec.height);ex.closePath();
+  ex.fillStyle="rgba(0,255,135,0.05)";ex.fill();
+  // Line
+  ex.beginPath();ex.strokeStyle="#00ff87";ex.lineWidth=2;ex.shadowBlur=12;ex.shadowColor="#00ff87";
+  for(let i=0;i<ec.width;i++){const y=ec.height/2-ecgW(i+eo);i===0?ex.moveTo(i,y):ex.lineTo(i,y);}
+  ex.stroke();ex.shadowBlur=0;
+  eo+=1.8;requestAnimationFrame(drawECG);
+}
+drawECG();
+
+// ── SCROLL REVEAL ─────────────────────────────────────────────────────────────
+const obs=new IntersectionObserver(entries=>{
+  entries.forEach(e=>{if(e.isIntersecting){e.target.classList.add("vis");obs.unobserve(e.target);}});
+},{threshold:.1});
+document.querySelectorAll(".reveal").forEach(el=>obs.observe(el));
+
+// ── ROBOT ─────────────────────────────────────────────────────────────────────
+const tips=[
+  "Привет! Я NOVA — ИИ-терапевт GambleGuard.",
+  "Диагностика займёт ~5 минут. Пациент просто играет.",
+  "ИИ анализирует 10 признаков поведения и пульса.",
+  "После игры родители получат Telegram-уведомление.",
+  "4 уровня риска: от нормы до тяжёлой зависимости.",
+  "Подключи Arduino для анализа пульса в реальном времени.",
+  "КПТ-терапия персонализирована под каждый профиль.",
+  "Random Forest + биометрия = точная диагностика."
+];
+let tipIdx=0;
+const bubble=document.getElementById("robotBubble");
+const msg=document.getElementById("robotMsg");
+
+// Show bubble after 2 seconds
+setTimeout(()=>{
+  bubble.classList.add("show");
+},2000);
+
+// Change tips every 5 seconds
+setInterval(()=>{
+  bubble.classList.remove("show");
+  setTimeout(()=>{
+    tipIdx=(tipIdx+1)%tips.length;
+    msg.textContent=tips[tipIdx];
+    bubble.classList.add("show");
+  },400);
+},5000);
+
+function toggleBubble(){
+  bubble.classList.toggle("show");
+}
+</script>
+</body>
+</html>

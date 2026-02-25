@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GambleGuard — Персональный план лечения NOVA AI</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;700;800;900&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;}
+:root{
+  --bg:#03050d;--p:#7c5af7;--pk:#f75acd;--bl:#5ab4f7;--cy:#00e5ff;
+  --gn:#2ed573;--gd:#ffd700;--rd:#ff4757;
+  --tx:#e2eeff;--mu:rgba(226,238,255,0.35);
+  --br:rgba(124,90,247,0.12);--br2:rgba(124,90,247,0.3);
+}
+html{scroll-behavior:smooth;}
+body{background:var(--bg);color:var(--tx);font-family:"DM Mono",monospace;overflow-x:hidden;}
+body::before{content:'';position:fixed;inset:0;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(124,90,247,0.01) 2px,rgba(124,90,247,0.01) 3px);
+  pointer-events:none;z-index:0;}
+canvas#bgC{position:fixed;top:0;left:0;width:100%;height:100%;z-index:0;pointer-events:none;}
+
+nav{position:fixed;top:0;left:0;right:0;height:56px;display:flex;align-items:center;justify-content:space-between;
+  padding:0 40px;border-bottom:1px solid var(--br);background:rgba(3,5,13,0.94);backdrop-filter:blur(24px);z-index:500;}
+.nl{font-family:"Syne",sans-serif;font-size:13px;font-weight:800;display:flex;align-items:center;gap:8px;}
+.nd{width:6px;height:6px;border-radius:50%;background:var(--p);box-shadow:0 0 8px var(--p);animation:dp 2s infinite;}
+@keyframes dp{0%,100%{opacity:1}50%{opacity:.2}}
+.nr{display:flex;gap:10px;}
+.nb{padding:7px 16px;border-radius:7px;font-family:"Syne",sans-serif;font-size:11px;font-weight:700;
+  text-decoration:none;cursor:pointer;transition:all .2s;border:none;letter-spacing:.5px;}
+.nb1{background:linear-gradient(135deg,var(--p),var(--pk));color:#fff;}
+.nb1:hover{transform:translateY(-1px);box-shadow:0 8px 20px rgba(124,90,247,0.3);}
+.nb2{background:rgba(124,90,247,0.08);border:1px solid var(--br2);color:var(--p);}
+.nb2:hover{background:rgba(124,90,247,0.15);}
+
+.wrap{max-width:1200px;margin:0 auto;padding:72px 40px 80px;position:relative;z-index:1;}
+
+/* LOADING */
+#loadingScreen{position:fixed;inset:0;background:var(--bg);z-index:900;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;}
+.loading-robot{width:110px;height:130px;animation:rfloat 2s ease-in-out infinite;}
+@keyframes rfloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+.loading-title{font-family:"Syne",sans-serif;font-size:19px;font-weight:800;
+  background:linear-gradient(135deg,var(--p),var(--pk),var(--cy));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.loading-sub{font-size:11px;color:var(--mu);letter-spacing:1px;text-align:center;max-width:300px;line-height:1.8;}
+.loading-steps{display:flex;flex-direction:column;gap:7px;min-width:260px;}
+.ls{display:flex;align-items:center;gap:10px;font-size:11px;color:rgba(255,255,255,0.25);transition:color .3s;}
+.ls.done{color:var(--gn);}.ls.active{color:var(--p);}
+.ls-dot{width:6px;height:6px;border-radius:50%;background:currentColor;flex-shrink:0;}
+.loading-bar-bg{width:260px;height:3px;background:rgba(255,255,255,0.05);border-radius:2px;}
+.loading-bar{height:100%;border-radius:2px;background:linear-gradient(90deg,var(--p),var(--pk));width:0%;transition:width .5s ease;}
+
+/* HERO */
+.hero{display:grid;grid-template-columns:1fr 320px;gap:32px;align-items:start;margin-bottom:32px;}
+.hero-badge{display:inline-flex;align-items:center;gap:8px;font-size:9px;letter-spacing:2px;
+  color:var(--p);text-transform:uppercase;border:1px solid var(--br2);border-radius:100px;
+  padding:4px 12px;background:rgba(124,90,247,0.06);margin-bottom:12px;}
+.hb-dot{width:4px;height:4px;border-radius:50%;background:var(--p);animation:dp 1.5s infinite;}
+h1{font-family:"Syne",sans-serif;font-size:clamp(20px,3vw,36px);font-weight:900;
+  letter-spacing:-1px;line-height:1.08;margin-bottom:8px;}
+.h1g{background:linear-gradient(135deg,var(--p),var(--pk),var(--cy));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.hero-meta{font-size:11px;color:var(--mu);margin-bottom:14px;line-height:1.7;}
+
+.risk-chip{display:inline-flex;align-items:center;gap:12px;padding:11px 16px;
+  border-radius:10px;border:1.5px solid;margin-bottom:14px;}
+.risk-chip.r0{border-color:var(--gn);background:rgba(46,213,115,0.06);}
+.risk-chip.r1{border-color:var(--gd);background:rgba(255,215,0,0.06);}
+.risk-chip.r2{border-color:#ff8c00;background:rgba(255,140,0,0.06);}
+.risk-chip.r3{border-color:var(--rd);background:rgba(255,71,87,0.06);}
+.rc-label{font-family:"Syne",sans-serif;font-size:14px;font-weight:800;}
+.rc-sub{font-size:10px;color:var(--mu);margin-top:2px;}
+
+.voice-btn{display:flex;align-items:center;gap:9px;padding:10px 20px;
+  background:linear-gradient(135deg,var(--p),var(--pk));border:none;border-radius:8px;
+  color:#fff;font-family:"Syne",sans-serif;font-size:12px;font-weight:700;cursor:pointer;
+  transition:all .22s;margin-bottom:12px;}
+.voice-btn:hover{transform:translateY(-2px);box-shadow:0 10px 28px rgba(124,90,247,0.35);}
+.voice-btn.playing{animation:vpulse 1s ease-in-out infinite;}
+@keyframes vpulse{0%,100%{box-shadow:0 0 0 0 rgba(124,90,247,0.5)}50%{box-shadow:0 0 0 12px rgba(124,90,247,0)}}
+
+/* NOVA col */
+.nova-col{display:flex;flex-direction:column;align-items:center;gap:12px;position:sticky;top:72px;}
+.nova-robot{width:120px;height:140px;filter:drop-shadow(0 0 22px rgba(124,90,247,0.4));animation:rfloat 4s ease-in-out infinite;}
+.bubble{width:100%;background:rgba(6,10,22,0.97);border:1px solid var(--br2);
+  border-radius:16px 16px 4px 16px;padding:14px 16px;backdrop-filter:blur(20px);}
+.bubble-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:7px;}
+.bubble-name{display:flex;align-items:center;gap:6px;font-size:9px;letter-spacing:2px;color:var(--p);text-transform:uppercase;}
+.b-dot{width:4px;height:4px;border-radius:50%;background:var(--p);animation:dp 1.5s infinite;}
+.bubble-badge{font-size:9px;color:var(--mu);background:rgba(255,255,255,0.04);border:1px solid var(--br);padding:2px 7px;border-radius:3px;}
+#novaMsg{font-size:11px;line-height:1.75;color:var(--tx);min-height:48px;}
+.cursor{display:inline-block;width:2px;height:10px;background:var(--p);margin-left:1px;vertical-align:middle;animation:blink .8s steps(1) infinite;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+.waveform{display:flex;align-items:center;gap:2px;height:14px;margin-top:7px;}
+.wb{width:3px;border-radius:2px;background:var(--p);opacity:.4;}
+
+/* CARDS */
+.card{background:rgba(6,10,22,0.88);border:1px solid var(--br);border-radius:12px;
+  padding:18px;position:relative;overflow:hidden;backdrop-filter:blur(16px);
+  transition:border-color .3s;margin-bottom:12px;}
+.card:hover{border-color:var(--br2);}
+.card::before{content:"";position:absolute;top:0;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,var(--p),var(--pk));opacity:0;transition:opacity .3s;}
+.card:hover::before{opacity:1;}
+.ct{font-size:9px;letter-spacing:2px;color:var(--p);text-transform:uppercase;
+  margin-bottom:12px;display:flex;align-items:center;gap:8px;}
+.ct::before{content:"";width:14px;height:1px;background:var(--p);}
+
+/* RISKS */
+.risks-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
+.risk-item{padding:12px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.05);border-radius:8px;}
+.ri-factor{font-size:9px;color:var(--mu);margin-bottom:3px;text-transform:uppercase;letter-spacing:1px;}
+.ri-value{font-family:"Space Mono",monospace;font-size:15px;font-weight:700;color:var(--p);margin-bottom:3px;}
+.ri-interp{font-size:10px;color:var(--mu);line-height:1.5;}
+
+/* PHASES */
+.phases{display:flex;flex-direction:column;gap:0;}
+.phase{display:grid;grid-template-columns:90px 1fr;position:relative;}
+.phase:not(:last-child) .pline{position:absolute;left:33px;top:38px;bottom:0;width:2px;
+  background:linear-gradient(to bottom,var(--p),rgba(124,90,247,0.04));}
+.phase-left{display:flex;flex-direction:column;align-items:center;padding-top:6px;gap:4px;}
+.pnum{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-family:"Space Mono",monospace;font-size:11px;font-weight:700;
+  border:2px solid var(--p);background:rgba(124,90,247,0.1);color:var(--p);position:relative;z-index:1;}
+.pweek{font-size:8px;color:var(--mu);letter-spacing:.5px;text-align:center;}
+.phase-card{margin:4px 0 16px 12px;background:rgba(6,10,22,0.88);border:1px solid var(--br);
+  border-radius:10px;padding:16px;transition:all .25s;}
+.phase-card:hover{border-color:var(--br2);transform:translateX(3px);}
+.phase-card::before{content:"";display:block;height:2px;border-radius:2px;
+  background:linear-gradient(90deg,var(--p),var(--pk));margin-bottom:10px;width:32px;transition:width .4s;}
+.phase-card:hover::before{width:100%;}
+.ptitle{font-family:"Syne",sans-serif;font-size:13px;font-weight:800;margin-bottom:3px;}
+.pbasis{font-size:9px;letter-spacing:1px;color:var(--p);text-transform:uppercase;margin-bottom:8px;}
+.pitems{display:flex;flex-direction:column;gap:5px;}
+.pi{font-size:11px;color:var(--mu);line-height:1.6;padding-left:12px;position:relative;}
+.pi::before{content:"▸";position:absolute;left:0;color:var(--p);font-size:9px;top:2px;}
+.pi strong{color:var(--tx);}
+
+/* TECHNIQUES */
+.tech-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;}
+.tech-card{background:rgba(6,10,22,0.88);border:1px solid var(--br);border-radius:10px;padding:14px;transition:all .25s;}
+.tech-card:hover{border-color:var(--br2);transform:translateY(-2px);}
+.tc-name{font-family:"Syne",sans-serif;font-size:12px;font-weight:700;margin-bottom:5px;}
+.tc-why{font-size:10px;color:var(--p);margin-bottom:7px;font-style:italic;line-height:1.5;}
+.tc-steps{display:flex;flex-direction:column;gap:3px;}
+.tc-step{font-size:10px;color:var(--mu);line-height:1.5;padding-left:10px;position:relative;}
+.tc-step::before{content:"·";position:absolute;left:0;color:var(--p);}
+
+/* SCHEDULE */
+.sched-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;}
+.sched-item{background:rgba(124,90,247,0.04);border:1px solid var(--br);border-radius:8px;padding:12px;}
+.sched-day{font-size:8px;letter-spacing:2px;color:var(--p);text-transform:uppercase;margin-bottom:6px;}
+.sched-task{font-size:10px;color:var(--tx);line-height:1.6;}
+
+/* METRICS + FLAGS */
+.metrics-list,.flags-list{display:flex;flex-direction:column;gap:7px;}
+.metric,.flag{display:flex;align-items:flex-start;gap:9px;padding:10px;border-radius:8px;}
+.metric{background:rgba(46,213,115,0.04);border:1px solid rgba(46,213,115,0.12);}
+.flag{background:rgba(255,71,87,0.04);border:1px solid rgba(255,71,87,0.15);}
+.metric-ico{color:var(--gn);font-size:12px;flex-shrink:0;margin-top:2px;}
+.flag-ico{color:var(--rd);font-size:12px;flex-shrink:0;margin-top:2px;}
+.metric-text,.flag-text{font-size:11px;color:var(--mu);line-height:1.5;}
+
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;}
+
+.warn-card{background:rgba(255,71,87,0.05);border:1px solid rgba(255,71,87,0.25);
+  border-radius:10px;padding:14px;margin-bottom:12px;display:none;gap:12px;align-items:flex-start;}
+.warn-card.show{display:flex;}
+.warn-body{font-size:11px;color:var(--mu);line-height:1.7;}
+.warn-body strong{color:#ff4757;}
+
+.footer{display:flex;gap:10px;margin-top:32px;justify-content:center;flex-wrap:wrap;
+  padding:22px 0;border-top:1px solid var(--br);}
+.fa{padding:11px 26px;border-radius:10px;font-family:"Syne",sans-serif;font-size:13px;font-weight:700;
+  cursor:pointer;border:none;letter-spacing:.5px;transition:all .22s;text-decoration:none;display:inline-block;}
+.fa1{background:linear-gradient(135deg,var(--p),var(--pk));color:#fff;}
+.fa1:hover{transform:translateY(-2px);box-shadow:0 12px 32px rgba(124,90,247,0.35);}
+.fa2{background:rgba(124,90,247,0.08);border:1px solid var(--br2);color:var(--p);}
+.fa2:hover{background:rgba(124,90,247,0.16);}
+
+.rev{opacity:0;transform:translateY(16px);transition:opacity .6s,transform .6s;}
+.rev.vis{opacity:1;transform:translateY(0);}
+::-webkit-scrollbar{width:3px;}::-webkit-scrollbar-thumb{background:var(--br2);}
+</style>
+</head>
+<body>
+<canvas id="bgC"></canvas>
+
+<!-- LOADING SCREEN -->
+<div id="loadingScreen">
+  <svg class="loading-robot" viewBox="0 0 140 170" fill="none">
+    <ellipse cx="70" cy="158" rx="38" ry="8" fill="rgba(124,90,247,0.12)"/>
+    <line x1="70" y1="19" x2="70" y2="33" stroke="#7c5af7" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="70" cy="14" r="5" fill="#f75acd"><animate attributeName="r" values="5;7;5" dur="1.8s" repeatCount="indefinite"/></circle>
+    <rect x="22" y="33" width="96" height="68" rx="18" fill="#070b1a" stroke="#7c5af7" stroke-width="1.8"/>
+    <rect x="36" y="53" width="24" height="14" rx="5" fill="#7c5af7"><animate attributeName="opacity" values="1;0.5;1" dur="1.5s" repeatCount="indefinite"/></rect>
+    <rect x="80" y="53" width="24" height="14" rx="5" fill="#7c5af7"><animate attributeName="opacity" values="1;0.5;1" dur="1.5s" repeatCount="indefinite"/></rect>
+    <circle cx="48" cy="60" r="4" fill="#00e5ff"/>
+    <circle cx="92" cy="60" r="4" fill="#00e5ff"/>
+    <rect x="44" y="75.5" width="10" height="4" rx="1.5" fill="#f75acd"><animate attributeName="width" values="10;40;8;28;10" dur="1.5s" repeatCount="indefinite"/></rect>
+    <rect x="58" y="101" width="24" height="10" rx="4" fill="#060a16" stroke="rgba(124,90,247,0.2)" stroke-width="1"/>
+    <rect x="16" y="111" width="108" height="50" rx="16" fill="#070b1a" stroke="#7c5af7" stroke-width="1.8"/>
+    <rect x="0" y="114" width="14" height="34" rx="7" fill="#070b1a" stroke="#7c5af7" stroke-width="1.5"/>
+    <rect x="126" y="114" width="14" height="34" rx="7" fill="#070b1a" stroke="#7c5af7" stroke-width="1.5"/>
+    <rect x="38" y="161" width="22" height="9" rx="4" fill="#7c5af7" opacity="0.5"/>
+    <rect x="80" y="161" width="22" height="9" rx="4" fill="#7c5af7" opacity="0.5"/>
+  </svg>
+  <div class="loading-title">NOVA анализирует ваш профиль</div>
+  <div class="loading-sub" id="loadSub">Применяю протоколы Harvard Medical School...</div>
+  <div class="loading-steps">
+    <div class="ls active" id="ls0"><div class="ls-dot"></div>Считываю поведенческие метрики</div>
+    <div class="ls" id="ls1"><div class="ls-dot"></div>Анализирую биометрические данные</div>
+    <div class="ls" id="ls2"><div class="ls-dot"></div>Применяю CBT-протоколы</div>
+    <div class="ls" id="ls3"><div class="ls-dot"></div>ИИ составляет персональный план</div>
+    <div class="ls" id="ls4"><div class="ls-dot"></div>Формирую расписание и техники</div>
+  </div>
+  <div class="loading-bar-bg"><div class="loading-bar" id="loadBar"></div></div>
+</div>
+
+<nav>
+  <div class="nl"><div class="nd"></div>GambleGuard AI — Персональный план</div>
+  <div class="nr">
+    <a href="/therapy" class="nb nb1">🧠 Терапия с NOVA</a>
+    <a href="/result" class="nb nb2">← К отчёту</a>
+  </div>
+</nav>
+
+<div class="wrap" id="mainContent" style="display:none;">
+
+  <div class="hero rev">
+    <div>
+      <div class="hero-badge"><div class="hb-dot"></div>Персональный план · ИИ-анализ · Harvard CBT Protocol</div>
+      <h1>Твой план лечения,<br><span class="h1g" id="patName">—</span></h1>
+      <p class="hero-meta" id="heroMeta">Загрузка...</p>
+
+      <div class="risk-chip" id="riskChip">
+        <span id="rcIcon" style="font-size:18px;">⚙️</span>
+        <div>
+          <div class="rc-label" id="rcLabel">—</div>
+          <div class="rc-sub">Персональный план сгенерирован на основе твоих данных</div>
+        </div>
+      </div>
+
+      <button class="voice-btn" id="voiceBtn" onclick="toggleVoice()">🔊 NOVA озвучит план</button>
+
+      <div class="card" style="margin-bottom:0;">
+        <div class="ct">🧠 Персональный вывод NOVA по вашему профилю</div>
+        <div style="font-size:13px;line-height:1.8;color:var(--tx);" id="planSummary">—</div>
+      </div>
+    </div>
+
+    <div class="nova-col">
+      <div class="bubble">
+        <div class="bubble-hd">
+          <div class="bubble-name"><div class="b-dot"></div>NOVA AI · Лично для вас</div>
+          <div class="bubble-badge" id="novaBadge">● ГОТОВО</div>
+        </div>
+        <div id="novaMsg">Загрузка...<span class="cursor"></span></div>
+        <div class="waveform" id="waveform"></div>
+      </div>
+      <svg class="nova-robot" viewBox="0 0 140 170" fill="none">
+        <ellipse cx="70" cy="158" rx="38" ry="8" fill="rgba(124,90,247,0.12)"/>
+        <line x1="70" y1="19" x2="70" y2="33" stroke="#7c5af7" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="70" cy="14" r="5" fill="#f75acd"><animate attributeName="r" values="5;7;5" dur="1.8s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;0.3;1" dur="1.8s" repeatCount="indefinite"/></circle>
+        <circle cx="70" cy="14" r="12" fill="rgba(247,90,205,0.1)"><animate attributeName="r" values="12;19;12" dur="1.8s" repeatCount="indefinite"/><animate attributeName="opacity" values="0.1;0;0.1" dur="1.8s" repeatCount="indefinite"/></circle>
+        <rect x="22" y="33" width="96" height="68" rx="18" fill="#070b1a" stroke="#7c5af7" stroke-width="1.8"/>
+        <rect x="28" y="42" width="84" height="44" rx="12" fill="rgba(90,180,247,0.04)" stroke="#5ab4f7" stroke-width="1.2"/>
+        <rect x="36" y="53" width="24" height="14" rx="5" fill="#7c5af7"><animate attributeName="opacity" values="1;0.6;1" dur="2.5s" repeatCount="indefinite"/></rect>
+        <rect x="80" y="53" width="24" height="14" rx="5" fill="#7c5af7"><animate attributeName="opacity" values="1;0.6;1" dur="2.5s" repeatCount="indefinite"/></rect>
+        <circle cx="48" cy="60" r="4" fill="#00e5ff" opacity="0.95"/>
+        <circle cx="92" cy="60" r="4" fill="#00e5ff" opacity="0.95"/>
+        <rect x="39" y="55" width="7" height="3" rx="1" fill="white" opacity="0.5"/>
+        <rect x="83" y="55" width="7" height="3" rx="1" fill="white" opacity="0.5"/>
+        <rect x="44" y="75.5" width="10" height="4" rx="1.5" fill="#f75acd"><animate attributeName="width" values="10;38;8;26;12;40;10" dur="2s" repeatCount="indefinite"/></rect>
+        <rect x="28" y="42" width="84" height="1.5" fill="rgba(90,180,247,0.1)"><animate attributeName="y" values="42;84;42" dur="2.8s" repeatCount="indefinite"/></rect>
+        <rect x="58" y="101" width="24" height="10" rx="4" fill="#060a16" stroke="rgba(124,90,247,0.2)" stroke-width="1"/>
+        <rect x="16" y="111" width="108" height="50" rx="16" fill="#070b1a" stroke="#7c5af7" stroke-width="1.8"/>
+        <rect x="24" y="120" width="38" height="28" rx="7" fill="rgba(124,90,247,0.06)" stroke="rgba(124,90,247,0.2)" stroke-width="1"/>
+        <circle cx="33" cy="129" r="3" fill="#2ed573"><animate attributeName="opacity" values="1;0.2;1" dur="1s" repeatCount="indefinite"/></circle>
+        <circle cx="43" cy="129" r="3" fill="#ffd700"><animate attributeName="opacity" values="0.2;1;0.2" dur="1.2s" repeatCount="indefinite"/></circle>
+        <circle cx="53" cy="129" r="3" fill="#ff4757"><animate attributeName="opacity" values="1;0.3;1" dur="1.5s" repeatCount="indefinite"/></circle>
+        <rect x="78" y="120" width="38" height="28" rx="7" fill="rgba(255,71,87,0.05)" stroke="rgba(255,71,87,0.2)" stroke-width="1"/>
+        <polyline points="82,134 87,134 91,126 95,142 99,134 112,134" stroke="#ff4757" stroke-width="1.5" fill="none" stroke-linecap="round"><animate attributeName="points" values="82,134 87,134 91,126 95,142 99,134 112,134;82,134 87,134 90,128 94,140 98,134 112,134;82,134 87,134 91,126 95,142 99,134 112,134" dur="1.3s" repeatCount="indefinite"/></polyline>
+        <polygon points="70,118 76,124 70,130 64,124" fill="#00e5ff" opacity="0.85"><animate attributeName="opacity" values="0.85;1;0.85" dur="2s" repeatCount="indefinite"/></polygon>
+        <rect x="0" y="114" width="14" height="34" rx="7" fill="#070b1a" stroke="#7c5af7" stroke-width="1.5"/>
+        <circle cx="7" cy="152" r="5" fill="#7c5af7" opacity="0.6"/>
+        <rect x="126" y="114" width="14" height="34" rx="7" fill="#070b1a" stroke="#7c5af7" stroke-width="1.5"/>
+        <circle cx="133" cy="152" r="5" fill="#7c5af7" opacity="0.6"/>
+        <rect x="38" y="161" width="22" height="9" rx="4" fill="#7c5af7" opacity="0.5"/>
+        <rect x="80" y="161" width="22" height="9" rx="4" fill="#7c5af7" opacity="0.5"/>
+      </svg>
+    </div>
+  </div>
+
+  <div class="card rev">
+    <div class="ct">⚠️ Ключевые факторы риска — персональный анализ</div>
+    <div class="risks-grid" id="risksGrid"></div>
+  </div>
+
+  <div class="card rev">
+    <div class="ct">📋 Персональный план по фазам</div>
+    <div class="phases" id="phasesContainer"></div>
+  </div>
+
+  <div class="card rev">
+    <div class="ct">🎯 Техники — подобраны под ваш профиль</div>
+    <div class="tech-grid" id="techGrid"></div>
+  </div>
+
+  <div class="grid2">
+    <div class="card rev">
+      <div class="ct">📅 Недельное расписание</div>
+      <div class="sched-grid" id="schedGrid"></div>
+    </div>
+    <div>
+      <div class="card rev">
+        <div class="ct">✅ Критерии успеха через 4 недели</div>
+        <div class="metrics-list" id="metricsList"></div>
+      </div>
+      <div class="card rev">
+        <div class="ct">🚨 Тревожные сигналы — следи за ними</div>
+        <div class="flags-list" id="flagsList"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="warn-card" id="warnCard">
+    <span style="font-size:20px;flex-shrink:0;">🚨</span>
+    <div class="warn-body">
+      <strong>Требуется профессиональная помощь.</strong>
+      Этот план — вспомогательный инструмент, не замена врачу. Горячая линия: <strong>8-800-2000-122</strong> (бесплатно, круглосуточно).
+    </div>
+  </div>
+
+  <div class="footer rev">
+    <a href="/therapy" class="fa fa1">🧠 Начать терапию с NOVA</a>
+    <a href="/result" class="fa fa2">← К отчёту</a>
+    <a href="/game" class="fa fa2">↩ Новая диагностика</a>
+  </div>
+
+</div>
+
+<script>
+// BG
+const bgC=document.getElementById("bgC"),bgX=bgC.getContext("2d");
+bgC.width=innerWidth;bgC.height=innerHeight;
+const stars=Array.from({length:180},()=>({x:Math.random()*bgC.width,y:Math.random()*bgC.height,r:Math.random()*.7+.1,o:Math.random()*.4+.05,t:Math.random()*Math.PI*2}));
+const nbs=[{x:.1,y:.1,r:300,c:"rgba(124,90,247,0.05)"},{x:.9,y:.1,r:250,c:"rgba(247,90,205,0.04)"},{x:.5,y:.85,r:270,c:"rgba(90,180,247,0.03)"}];
+(function dBg(){bgX.clearRect(0,0,bgC.width,bgC.height);nbs.forEach(n=>{const g=bgX.createRadialGradient(n.x*bgC.width,n.y*bgC.height,0,n.x*bgC.width,n.y*bgC.height,n.r);g.addColorStop(0,n.c);g.addColorStop(1,"transparent");bgX.fillStyle=g;bgX.fillRect(0,0,bgC.width,bgC.height);});stars.forEach(s=>{s.t+=.0015;bgX.beginPath();bgX.arc(s.x,s.y,s.r,0,Math.PI*2);bgX.fillStyle="rgba(255,255,255,"+(s.o*(0.5+0.5*Math.sin(s.t)))+")";bgX.fill();});requestAnimationFrame(dBg);})();
+window.addEventListener("resize",()=>{bgC.width=innerWidth;bgC.height=innerHeight;});
+
+// Waveform
+const wf=document.getElementById("waveform");
+for(let i=0;i<18;i++){const b=document.createElement("div");b.className="wb";b.style.cssText=`height:${3+Math.random()*11}px;animation:wfA ${.35+Math.random()*.55}s ease-in-out ${Math.random()*.5}s infinite alternate;`;wf.appendChild(b);}
+const wfS=document.createElement("style");wfS.textContent=`@keyframes wfA{from{transform:scaleY(.2);opacity:.2}to{transform:scaleY(1);opacity:.9}}`;document.head.appendChild(wfS);
+
+// Reveal
+const obs=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("vis");obs.unobserve(e.target);}});},{threshold:.04});
+function observeAll(){document.querySelectorAll(".rev").forEach(el=>obs.observe(el));}
+
+// Typewriter
+function typeText(id,text){
+  const el=document.getElementById(id);el.innerHTML="";let i=0;
+  const iv=setInterval(()=>{
+    if(i<text.length)el.innerHTML=text.slice(0,++i)+'<span class="cursor"></span>';
+    else{el.innerHTML=text;clearInterval(iv);}
+  },16);
+}
+
+// Loading animation
+function animateLoading(cb){
+  const subs=["Считываю поведенческие метрики...","Анализирую данные пульса...","Применяю CBT-протоколы Harvard...","ИИ составляет персональный план...","Формирую расписание и техники..."];
+  const bar=document.getElementById("loadBar");
+  let i=0;
+  const iv=setInterval(()=>{
+    if(i>0)document.getElementById("ls"+(i-1)).className="ls done";
+    if(i<5){document.getElementById("ls"+i).className="ls active";document.getElementById("loadSub").textContent=subs[i];bar.style.width=((i+1)/5*80)+"%";i++;}
+    else{clearInterval(iv);}
+  },500);
+  // Запускаем реальный API запрос параллельно
+  cb();
+}
+
+// Render
+function renderPlan(plan){
+  const rl=plan.risk_level??1;
+  const riskNames=["Норма","Зона риска","Средняя зависимость","Тяжёлая зависимость"];
+  const riskIcons=["✅","⚠️","🔶","🚨"];
+  const riskClasses=["r0","r1","r2","r3"];
+
+  document.getElementById("patName").textContent=plan.patient_name||"Пациент";
+  document.getElementById("heroMeta").textContent=`Возраст: ${plan.age||"—"} · ${plan.risk_label} · Сгенерировано NOVA AI · ${new Date().toLocaleDateString("ru-RU")}`;
+
+  const chip=document.getElementById("riskChip");
+  chip.className="risk-chip "+riskClasses[rl];
+  document.getElementById("rcIcon").textContent=riskIcons[rl];
+  document.getElementById("rcLabel").textContent=riskNames[rl];
+
+  document.getElementById("planSummary").textContent=plan.summary||"";
+  typeText("novaMsg",plan.nova_message||"");
+  window._ttsText=(plan.nova_message||"")+" "+(plan.summary||"");
+
+  // Risks
+  const rg=document.getElementById("risksGrid");
+  (plan.key_risks||[]).slice(0,6).forEach(r=>{
+    const d=document.createElement("div");d.className="risk-item";
+    d.innerHTML=`<div class="ri-factor">${r.factor}</div><div class="ri-value">${r.value}</div><div class="ri-interp">${r.interpretation}</div>`;
+    rg.appendChild(d);
+  });
+
+  // Phases
+  const pc=document.getElementById("phasesContainer");
+  (plan.phases||[]).forEach((ph,i)=>{
+    const d=document.createElement("div");d.className="phase";
+    d.innerHTML=`<div class="phase-left"><div class="pnum">${ph.number}</div><div class="pweek">${ph.weeks||""}</div>${i<(plan.phases.length-1)?'<div class="pline"></div>':''}</div><div class="phase-card"><div class="ptitle">${ph.title}</div><div class="pbasis">📚 ${ph.basis}</div><div class="pitems">${(ph.items||[]).map(it=>`<div class="pi">${it}</div>`).join("")}</div></div>`;
+    pc.appendChild(d);
+  });
+
+  // Techniques
+  const tg=document.getElementById("techGrid");
+  (plan.priority_techniques||[]).slice(0,6).forEach(t=>{
+    const d=document.createElement("div");d.className="tech-card";
+    d.innerHTML=`<div class="tc-name">${t.name}</div><div class="tc-why">💡 ${t.why}</div><div class="tc-steps">${(t.steps||[]).map(s=>`<div class="tc-step">${s}</div>`).join("")}</div>`;
+    tg.appendChild(d);
+  });
+
+  // Schedule
+  const sg=document.getElementById("schedGrid");
+  const sc=plan.weekly_schedule||{};
+  [{k:"monday",l:"Понедельник"},{k:"wednesday",l:"Среда"},{k:"friday",l:"Пятница"},{k:"weekend",l:"Выходные"}].forEach(d=>{
+    const el=document.createElement("div");el.className="sched-item";
+    el.innerHTML=`<div class="sched-day">${d.l}</div><div class="sched-task">${sc[d.k]||"—"}</div>`;
+    sg.appendChild(el);
+  });
+
+  // Metrics
+  const ml=document.getElementById("metricsList");
+  (plan.success_metrics||[]).forEach(m=>{
+    const d=document.createElement("div");d.className="metric";
+    d.innerHTML=`<div class="metric-ico">✓</div><div class="metric-text">${m}</div>`;
+    ml.appendChild(d);
+  });
+
+  // Flags
+  const fl=document.getElementById("flagsList");
+  (plan.red_flags||[]).forEach(f=>{
+    const d=document.createElement("div");d.className="flag";
+    d.innerHTML=`<div class="flag-ico">⚠</div><div class="flag-text">${f}</div>`;
+    fl.appendChild(d);
+  });
+
+  if(rl>=2)document.getElementById("warnCard").classList.add("show");
+
+  // Finish loading
+  document.getElementById("loadBar").style.width="100%";
+  document.querySelectorAll(".ls").forEach(el=>el.className="ls done");
+  setTimeout(()=>{
+    document.getElementById("loadingScreen").style.display="none";
+    document.getElementById("mainContent").style.display="block";
+    setTimeout(observeAll,100);
+  },400);
+}
+
+// Voice
+let currentAudio=null,isPlaying=false;
+async function toggleVoice(){
+  const btn=document.getElementById("voiceBtn"),badge=document.getElementById("novaBadge");
+  if(isPlaying){if(currentAudio){currentAudio.pause();currentAudio=null;}isPlaying=false;btn.classList.remove("playing");btn.textContent="🔊 NOVA озвучит план";badge.textContent="● ГОТОВО";badge.style.color="";return;}
+  const text=window._ttsText||"";if(!text)return;
+  btn.textContent="⏳ Загрузка...";btn.disabled=true;
+  try{
+    const resp=await fetch('/api/tts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:text.slice(0,600)})});
+    if(!resp.ok)throw new Error();
+    const blob=await resp.blob();const url=URL.createObjectURL(blob);
+    currentAudio=new Audio(url);
+    currentAudio.onplay=()=>{isPlaying=true;btn.classList.add("playing");btn.textContent="⏹ Остановить";btn.disabled=false;badge.textContent="🔊 ГОВОРИТ";badge.style.color="var(--gn)";};
+    currentAudio.onended=()=>{isPlaying=false;btn.classList.remove("playing");btn.textContent="🔊 NOVA озвучит план";badge.textContent="● ГОТОВО";badge.style.color="";URL.revokeObjectURL(url);};
+    currentAudio.onerror=()=>{isPlaying=false;btn.textContent="🔊 NOVA озвучит план";btn.disabled=false;fallbackTTS(text);};
+    await currentAudio.play();
+  }catch(e){btn.disabled=false;fallbackTTS(text);}
+}
+function fallbackTTS(text){
+  if(!window.speechSynthesis)return;
+  window.speechSynthesis.cancel();
+  const utt=new SpeechSynthesisUtterance(text.slice(0,400));
+  utt.lang="ru-RU";utt.rate=0.9;
+  const rv=window.speechSynthesis.getVoices().find(v=>v.lang.startsWith("ru"));
+  if(rv)utt.voice=rv;
+  const btn=document.getElementById("voiceBtn");
+  utt.onstart=()=>{isPlaying=true;btn.textContent="⏹ Остановить";btn.classList.add("playing");};
+  utt.onend=()=>{isPlaying=false;btn.textContent="🔊 NOVA озвучит план";btn.classList.remove("playing");};
+  window.speechSynthesis.speak(utt);
+}
+
+// ── Показать экран ошибки вместо вечной загрузки ──────────────────────────
+function showError(msg) {
+  document.getElementById('loadBar').style.width = '100%';
+  const sub = document.getElementById('loadSub');
+  sub.textContent = msg;
+  sub.style.color = 'var(--rd)';
+  // Кнопки навигации прямо на экране загрузки
+  const errBtn = document.createElement('div');
+  errBtn.style.cssText = 'margin-top:24px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap;';
+  errBtn.innerHTML = `
+    <button onclick="history.back()" style="padding:10px 24px;background:rgba(124,90,247,0.15);border:1px solid rgba(124,90,247,0.4);border-radius:8px;color:#c4a0ff;font-family:Syne,sans-serif;font-size:12px;font-weight:700;cursor:pointer;letter-spacing:.5px;">← Назад</button>
+    <button onclick="location.reload()" style="padding:10px 24px;background:rgba(46,213,115,0.1);border:1px solid rgba(46,213,115,0.3);border-radius:8px;color:#2ed573;font-family:Syne,sans-serif;font-size:12px;font-weight:700;cursor:pointer;letter-spacing:.5px;">↻ Обновить</button>
+  `;
+  document.getElementById('loadingScreen').appendChild(errBtn);
+}
+
+// INIT — запускаем загрузку и параллельно API запрос
+animateLoading(async()=>{
+  try{
+    const resp=await fetch('/api/treatment_plan',{method:'POST',headers:{'Content-Type':'application/json'}});
+    const data=await resp.json();
+    if(data.success&&data.plan){
+      renderPlan(data.plan);
+    } else if(data.error && data.error.includes('не найден')) {
+      showError('Сначала пройдите диагностику — пациент не найден в системе.');
+      setTimeout(()=>window.location.href='/game', 3000);
+    } else {
+      showError('Ошибка: '+(data.error||'Попробуйте снова'));
+    }
+  }catch(e){
+    showError('Ошибка соединения с сервером. Проверьте что Flask запущен.');
+    console.error(e);
+  }
+});
+</script>
+</body>
+</html>

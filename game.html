@@ -1,0 +1,1393 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GambleGuard — Диагностика</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;}
+:root{
+  --bg:#03050d;
+  --p:#7c5af7;--pk:#f75acd;--bl:#5ab4f7;--cy:#00e5ff;
+  --gn:#2ed573;--gd:#ffd700;--rd:#ff4757;
+  --tx:#e8eeff;--mu:rgba(232,238,255,0.3);
+  --b:rgba(124,90,247,0.12);--b2:rgba(124,90,247,0.32);
+}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--tx);font-family:"DM Mono",monospace;cursor:none;}
+
+/* SPACE BACKGROUND */
+#bgCanvas{position:fixed;inset:0;z-index:0;pointer-events:none;}
+
+/* NOISE */
+#noise{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:.25;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)' opacity='0.05'/%3E%3C/svg%3E");}
+
+/* CURSOR */
+#cursor{position:fixed;pointer-events:none;z-index:9999;}
+.c-ring{position:absolute;width:30px;height:30px;border:1.5px solid var(--p);border-radius:50%;transform:translate(-50%,-50%);transition:width .12s,height .12s;opacity:.5;}
+.c-dot{position:absolute;width:3px;height:3px;background:var(--p);border-radius:50%;transform:translate(-50%,-50%);}
+
+/* TOAST */
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(70px);
+  background:rgba(7,11,26,.97);border:1px solid var(--b2);border-radius:10px;
+  padding:10px 22px;font-size:12px;z-index:9990;
+  transition:transform .3s cubic-bezier(.175,.885,.32,1.275);white-space:nowrap;}
+#toast.on{transform:translateX(-50%) translateY(0);}
+
+/* ═══════════════════════════════
+   SCREEN 1 — INTRO
+   ═══════════════════════════════ */
+#s-intro{
+  position:fixed;inset:0;z-index:100;
+  display:flex;align-items:center;justify-content:center;
+}
+.intro-grid{
+  display:grid;grid-template-columns:1fr 380px;gap:60px;
+  max-width:960px;width:90%;align-items:center;
+  position:relative;z-index:2;
+}
+/* Left */
+.i-badge{display:inline-flex;align-items:center;gap:8px;font-size:9px;letter-spacing:2.5px;
+  color:var(--p);text-transform:uppercase;border:1px solid var(--b2);
+  border-radius:100px;padding:5px 14px;background:rgba(124,90,247,0.06);margin-bottom:22px;}
+.i-bdot{width:5px;height:5px;border-radius:50%;background:var(--p);animation:pulse 1.5s infinite;}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.2}}
+.i-title{font-family:"Syne",sans-serif;font-size:clamp(38px,5vw,58px);font-weight:800;
+  letter-spacing:-1.5px;line-height:1.02;margin-bottom:16px;}
+.i-title .hl{background:linear-gradient(135deg,var(--p),var(--pk));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.i-sub{font-size:12px;color:var(--mu);line-height:1.8;max-width:380px;margin-bottom:28px;}
+.i-sub b{color:var(--tx);font-weight:400;}
+
+/* Form card */
+.i-card{background:rgba(7,11,26,.92);border:1px solid var(--b2);border-radius:18px;
+  padding:28px;backdrop-filter:blur(24px);
+  box-shadow:0 20px 60px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.04);}
+.i-label{display:block;font-size:9px;letter-spacing:2px;color:var(--p);text-transform:uppercase;margin-bottom:8px;}
+.i-input{width:100%;background:rgba(124,90,247,.06);border:1px solid var(--b2);border-radius:10px;
+  color:var(--tx);padding:13px 16px;font-family:"DM Mono",monospace;font-size:15px;
+  outline:none;transition:border-color .2s,box-shadow .2s;margin-bottom:16px;}
+.i-input:focus{border-color:var(--p);box-shadow:0 0 0 3px rgba(124,90,247,.15);}
+.i-input::placeholder{color:rgba(232,238,255,.15);}
+.i-input.err{border-color:var(--rd);}
+.btn-start{width:100%;padding:15px;background:linear-gradient(135deg,var(--p),var(--pk));
+  border:none;border-radius:10px;color:#fff;font-family:"Syne",sans-serif;
+  font-size:14px;font-weight:700;cursor:pointer;letter-spacing:.5px;transition:all .22s;}
+.btn-start:hover{transform:translateY(-2px);box-shadow:0 12px 36px rgba(124,90,247,.35);}
+
+/* Right — NOVA */
+.nova-wrap{display:flex;flex-direction:column;align-items:center;gap:16px;}
+.nova-bubble{background:rgba(7,11,26,.92);border:1px solid var(--b2);
+  border-radius:16px 16px 16px 4px;padding:18px 20px;width:100%;
+  backdrop-filter:blur(20px);box-shadow:0 8px 30px rgba(0,0,0,.5);}
+.nb-hdr{display:flex;align-items:center;gap:7px;margin-bottom:8px;}
+.nb-dot{width:5px;height:5px;border-radius:50%;background:var(--p);box-shadow:0 0 6px var(--p);animation:pulse 1.5s infinite;}
+.nb-name{font-size:9px;letter-spacing:2px;color:var(--p);text-transform:uppercase;}
+.nb-text{font-size:12px;line-height:1.65;transition:opacity .3s;}
+.cursor-blink{display:inline-block;width:2px;height:12px;background:var(--p);
+  margin-left:2px;vertical-align:middle;animation:blink .8s steps(1) infinite;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+.nova-svg{animation:float 4s ease-in-out infinite;}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
+
+/* ═══════════════════════════════
+   SCREEN 2 — GAME
+   ═══════════════════════════════ */
+#s-game{position:fixed;inset:0;z-index:50;display:none;}
+
+/* TOPBAR */
+#topbar{
+  position:absolute;top:0;left:0;right:0;height:54px;
+  background:rgba(3,5,13,.97);border-bottom:1px solid var(--b);
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 20px;z-index:10;backdrop-filter:blur(24px);
+}
+.tb-logo{font-family:"Syne",sans-serif;font-size:13px;font-weight:700;
+  display:flex;align-items:center;gap:7px;}
+.tb-pulse{width:6px;height:6px;border-radius:50%;background:var(--p);
+  box-shadow:0 0 8px var(--p);animation:pulse 2s infinite;}
+.tb-mid{display:flex;align-items:center;gap:24px;}
+.tb-stat{text-align:center;}
+.tb-val{font-family:"Syne",sans-serif;font-size:17px;font-weight:800;line-height:1;}
+.tb-lbl{font-size:8px;letter-spacing:2px;color:var(--mu);text-transform:uppercase;margin-top:1px;}
+.tb-val.pos{color:var(--gn);}.tb-val.neg{color:var(--rd);}
+.tb-tabs{display:flex;gap:3px;}
+.tab-btn{padding:7px 15px;border-radius:7px;font-family:"Syne",sans-serif;font-size:10px;font-weight:700;
+  cursor:pointer;border:1px solid var(--b);background:transparent;color:var(--mu);
+  letter-spacing:.5px;transition:all .18s;}
+.tab-btn.active{background:rgba(124,90,247,.2);border-color:var(--b2);color:var(--tx);}
+.tab-btn:hover{border-color:var(--b2);color:var(--tx);}
+.dots-row{display:flex;gap:3px;align-items:center;}
+.dot{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.08);transition:all .3s;}
+.dot.done{background:var(--p);}
+.dot.cur{background:rgba(124,90,247,.4);border:1px solid var(--p);animation:pulse 1s infinite;}
+.btn-finish{display:flex;align-items:center;gap:6px;padding:8px 16px;
+  background:rgba(255,71,87,.1);border:1px solid rgba(255,71,87,.4);border-radius:7px;
+  color:var(--rd);font-family:"Syne",sans-serif;font-size:10px;font-weight:700;
+  cursor:pointer;letter-spacing:.5px;transition:all .2s;}
+.btn-finish:hover{background:var(--rd);color:#fff;transform:translateY(-1px);}
+
+/* GAME LAYOUT */
+#game-layout{
+  position:absolute;top:54px;left:0;right:0;bottom:0;
+  display:grid;grid-template-columns:1fr 280px;
+}
+
+/* GAME AREA */
+#game-area{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:20px;}
+#gameCanvas{position:absolute;inset:0;width:100%;height:100%;}
+
+/* ── CRASH ── */
+#ui-crash{position:relative;z-index:5;width:100%;max-width:560px;display:flex;flex-direction:column;gap:14px;}
+.phase-banner{text-align:center;padding:8px 0 4px;}
+.phase-lbl{font-size:9px;letter-spacing:3px;color:var(--mu);text-transform:uppercase;margin-bottom:6px;}
+#multDisplay{font-family:"Syne",sans-serif;font-size:clamp(52px,8vw,96px);font-weight:800;
+  letter-spacing:-3px;line-height:1;transition:color .2s;}
+#multDisplay.betting{color:var(--gd);font-size:clamp(32px,5vw,60px);}
+#multDisplay.flying{color:var(--gn);text-shadow:0 0 40px rgba(46,213,115,.25);}
+#multDisplay.danger{color:var(--gd);text-shadow:0 0 40px rgba(255,215,0,.25);}
+#multDisplay.crashed{color:var(--rd);text-shadow:0 0 40px rgba(255,71,87,.25);animation:shake .4s;}
+@keyframes shake{0%,100%{transform:none}25%{transform:translate(-7px,2px)}75%{transform:translate(5px,-2px)}}
+#crashLabel{font-family:"Syne",sans-serif;font-size:20px;font-weight:800;color:var(--rd);
+  letter-spacing:4px;text-transform:uppercase;opacity:0;transition:opacity .3s;margin-top:4px;}
+#crashLabel.show{opacity:1;}
+
+/* Bet panel */
+.bet-panel{background:rgba(3,5,13,.9);border:1px solid var(--b);border-radius:14px;
+  padding:16px 18px;backdrop-filter:blur(20px);}
+.bp-lbl{font-size:8px;letter-spacing:2px;color:var(--mu);text-transform:uppercase;margin-bottom:10px;}
+.bp-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+.chip{padding:8px 14px;border-radius:8px;font-family:"Syne",sans-serif;font-size:11px;font-weight:700;
+  cursor:pointer;border:1px solid var(--b2);background:rgba(124,90,247,.1);color:var(--p);
+  transition:all .15s;}
+.chip:hover{background:rgba(124,90,247,.22);transform:translateY(-1px);}
+.chip:active{transform:translateY(0);}
+.bet-display{font-family:"Syne",sans-serif;font-size:20px;font-weight:800;color:var(--gd);min-width:68px;}
+.btn-x{padding:7px 11px;background:transparent;border:1px solid var(--b);border-radius:8px;
+  color:var(--mu);cursor:pointer;font-size:13px;transition:all .18s;}
+.btn-x:hover{border-color:rgba(255,255,255,.25);color:var(--tx);}
+.btn-action{padding:11px 26px;border:none;border-radius:10px;font-family:"Syne",sans-serif;
+  font-size:12px;font-weight:700;cursor:pointer;letter-spacing:.5px;transition:all .22s;}
+.btn-place{background:linear-gradient(135deg,var(--p),var(--pk));color:#fff;}
+.btn-place:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 8px 24px rgba(124,90,247,.3);}
+.btn-place:disabled{opacity:.3;cursor:not-allowed;}
+.btn-cash{background:linear-gradient(135deg,var(--gn),#00b894);color:#000;display:none;}
+.btn-cash:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(46,213,115,.3);}
+.btn-wait{background:rgba(255,255,255,.06);border:1px solid var(--b);color:var(--mu);cursor:not-allowed;padding:11px 20px;border-radius:10px;font-size:11px;}
+
+/* ── ROULETTE ── */
+#ui-roul{position:relative;z-index:5;width:100%;max-width:600px;display:none;flex-direction:column;align-items:center;gap:16px;}
+#roulCanvas{border-radius:50%;box-shadow:0 0 50px rgba(124,90,247,.2),0 0 0 2px rgba(124,90,247,.3);}
+.roul-result{font-family:"Syne",sans-serif;font-size:38px;font-weight:800;text-align:center;min-height:52px;}
+.roul-choices{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;}
+.r-btn{padding:9px 20px;border-radius:8px;font-family:"Syne",sans-serif;font-size:11px;font-weight:700;
+  cursor:pointer;border:1px solid;background:transparent;letter-spacing:.5px;transition:all .18s;}
+.r-btn.red{border-color:rgba(255,71,87,.5);color:var(--rd);}
+.r-btn.black{border-color:rgba(232,238,255,.2);color:var(--tx);}
+.r-btn.green{border-color:rgba(46,213,115,.5);color:var(--gn);}
+.r-btn.sel{transform:translateY(-2px);}
+.r-btn.red.sel{background:rgba(255,71,87,.2);}
+.r-btn.black.sel{background:rgba(232,238,255,.1);}
+.r-btn.green.sel{background:rgba(46,213,115,.2);}
+.btn-spin-r{padding:9px 24px;background:linear-gradient(135deg,var(--p),var(--pk));
+  border:none;border-radius:8px;color:#fff;font-family:"Syne",sans-serif;font-size:12px;
+  font-weight:700;cursor:pointer;letter-spacing:.5px;transition:all .22s;}
+.btn-spin-r:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(124,90,247,.3);}
+.btn-spin-r:disabled{opacity:.35;cursor:not-allowed;transform:none;}
+
+/* ── SLOTS ── */
+#ui-slots{position:relative;z-index:5;width:100%;max-width:460px;display:none;flex-direction:column;align-items:center;gap:16px;}
+.slot-box{background:rgba(7,11,26,.95);border:1px solid var(--b2);border-radius:20px;
+  padding:26px 28px;box-shadow:0 24px 70px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.04);}
+.reels-wrap{display:flex;gap:10px;margin-bottom:20px;padding:16px;
+  background:rgba(0,0,0,.45);border-radius:12px;border:1px solid var(--b);position:relative;}
+.reel{width:96px;height:106px;border-radius:10px;background:rgba(124,90,247,.07);
+  border:1px solid var(--b2);display:flex;align-items:center;justify-content:center;font-size:50px;}
+.reel.spinning{animation:reelBlur .1s steps(1) infinite;}
+@keyframes reelBlur{0%{filter:blur(3px)}100%{filter:blur(4px)}}
+.payline{position:absolute;left:0;right:0;top:50%;height:2px;
+  background:linear-gradient(90deg,transparent,var(--gd),transparent);transform:translateY(-50%);}
+.slot-result{font-family:"Syne",sans-serif;font-size:17px;font-weight:700;text-align:center;min-height:26px;
+  background:linear-gradient(135deg,var(--gd),var(--pk));-webkit-background-clip:text;
+  -webkit-text-fill-color:transparent;background-clip:text;}
+.slot-controls{display:flex;gap:8px;align-items:center;margin-top:14px;flex-wrap:wrap;}
+.btn-spin-s{padding:13px 40px;background:linear-gradient(135deg,var(--gd),#ff8c00);
+  border:none;border-radius:11px;color:#000;font-family:"Syne",sans-serif;font-size:14px;
+  font-weight:800;cursor:pointer;letter-spacing:1px;transition:all .22s;
+  box-shadow:0 6px 22px rgba(255,215,0,.18);}
+.btn-spin-s:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 12px 32px rgba(255,215,0,.3);}
+.btn-spin-s:disabled{opacity:.4;cursor:not-allowed;transform:none;}
+
+/* ═══════════════════════════════
+   RIGHT PANEL
+   ═══════════════════════════════ */
+#right-panel{background:rgba(3,5,13,.97);border-left:1px solid var(--b);display:flex;flex-direction:column;overflow:hidden;}
+.rp-sec{padding:12px 14px;border-bottom:1px solid var(--b);}
+.rp-hdr{font-size:8px;letter-spacing:2px;color:var(--p);text-transform:uppercase;
+  margin-bottom:10px;display:flex;align-items:center;gap:6px;}
+.rp-hdr::before{content:"";width:10px;height:1px;background:var(--p);}
+
+/* Camera */
+.cam-wrap{position:relative;border-radius:9px;overflow:hidden;background:#000;aspect-ratio:4/3;}
+#camVideo{width:100%;height:100%;object-fit:cover;display:block;}
+#faceCanvas{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;}
+.cam-corners::before,.cam-corners::after{content:"";position:absolute;width:13px;height:13px;
+  border-color:var(--p);border-style:solid;z-index:4;}
+.cam-corners::before{top:5px;left:5px;border-width:2px 0 0 2px;}
+.cam-corners::after{bottom:5px;right:5px;border-width:0 2px 2px 0;}
+.cam-scan{position:absolute;left:0;right:0;height:1px;z-index:3;pointer-events:none;
+  background:linear-gradient(90deg,transparent,rgba(124,90,247,.55),transparent);
+  animation:scanDown 3s linear infinite;}
+@keyframes scanDown{0%{top:0%}100%{top:100%}}
+#camStatus{position:absolute;bottom:5px;left:5px;font-size:8px;letter-spacing:1px;
+  padding:2px 7px;border-radius:4px;background:rgba(0,0,0,.75);z-index:5;}
+#camStatus.active{color:var(--gn);}#camStatus.loading{color:var(--gd);}#camStatus.off{color:var(--mu);}
+
+/* Emotions */
+.emo-rows{display:flex;flex-direction:column;gap:6px;margin-top:8px;}
+.emo-r{display:flex;align-items:center;gap:6px;}
+.emo-ico{font-size:13px;width:18px;text-align:center;}
+.emo-name{font-size:8px;color:var(--mu);width:48px;}
+.emo-bg{flex:1;height:4px;background:rgba(255,255,255,.05);border-radius:2px;overflow:hidden;}
+.emo-fill{height:100%;border-radius:2px;width:0%;transition:width .5s;}
+.emo-pct{font-size:8px;color:var(--mu);width:28px;text-align:right;}
+
+/* HR */
+.hr-num{font-family:"Syne",sans-serif;font-size:36px;font-weight:800;color:var(--rd);line-height:1;}
+.hr-unit{font-size:9px;color:rgba(255,71,87,.4);margin-left:3px;}
+#hrCanvas{width:100%;height:42px;margin-top:7px;}
+
+/* History */
+.hist-hdr{padding:10px 14px 4px;font-size:8px;letter-spacing:2px;color:var(--p);text-transform:uppercase;display:flex;align-items:center;gap:6px;}
+.hist-hdr::before{content:"";width:10px;height:1px;background:var(--p);}
+#hist{flex:1;overflow-y:auto;padding:6px 12px;display:flex;flex-direction:column;gap:4px;}
+.h-row{display:flex;justify-content:space-between;align-items:center;padding:6px 9px;
+  border-radius:6px;background:rgba(255,255,255,.02);border:1px solid rgba(255,255,255,.04);font-size:9px;}
+.h-game{color:var(--mu);text-transform:uppercase;letter-spacing:1px;}
+.h-mult{font-family:"Syne",sans-serif;font-weight:700;}
+.h-mult.w{color:var(--gn);}.h-mult.l{color:var(--rd);}
+.h-out{color:var(--mu);}
+.h-out.w{color:rgba(46,213,115,.65);}
+
+/* ═══════════════════════════════
+   MODALS
+   ═══════════════════════════════ */
+.modal-bg{position:fixed;inset:0;background:rgba(3,5,13,.92);backdrop-filter:blur(20px);
+  z-index:9980;display:none;align-items:center;justify-content:center;}
+.modal-bg.open{display:flex;}
+.modal-box{background:rgba(7,11,26,.99);border:1px solid var(--b2);border-radius:22px;
+  padding:44px 52px;max-width:480px;width:90%;text-align:center;
+  box-shadow:0 40px 100px rgba(0,0,0,.7);}
+.mo-emoji{font-size:60px;margin-bottom:14px;animation:float 3s ease-in-out infinite;}
+.mo-title{font-family:"Syne",sans-serif;font-size:24px;font-weight:800;letter-spacing:-.5px;margin-bottom:8px;}
+.mo-sub{font-size:11px;color:var(--mu);line-height:1.7;margin-bottom:24px;}
+.mo-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:24px;}
+.mo-s{background:rgba(124,90,247,.08);border:1px solid var(--b);border-radius:10px;padding:11px 6px;}
+.mo-sv{font-family:"Syne",sans-serif;font-size:20px;font-weight:800;}
+.mo-sl{font-size:8px;color:var(--mu);margin-top:3px;letter-spacing:1px;text-transform:uppercase;}
+.mo-btns{display:flex;gap:9px;}
+.btn-modal-cancel{padding:12px 20px;background:transparent;border:1px solid var(--b2);
+  border-radius:9px;color:var(--mu);font-family:"DM Mono",monospace;font-size:11px;cursor:pointer;transition:all .2s;}
+.btn-modal-cancel:hover{color:var(--tx);}
+.btn-modal-go{flex:1;padding:12px;background:linear-gradient(135deg,var(--p),var(--pk));
+  border:none;border-radius:9px;color:#fff;font-family:"Syne",sans-serif;font-size:13px;
+  font-weight:700;cursor:pointer;letter-spacing:.5px;transition:all .22s;}
+.btn-modal-go:hover{transform:translateY(-2px);box-shadow:0 10px 28px rgba(124,90,247,.35);}
+
+/* ANALYZE OVERLAY */
+#az-overlay{position:fixed;inset:0;background:var(--bg);z-index:9985;
+  display:none;align-items:center;justify-content:center;}
+#az-overlay.open{display:flex;}
+.az-box{background:rgba(7,11,26,.97);border:1px solid var(--b2);border-radius:22px;padding:44px;min-width:360px;text-align:center;}
+.az-emoji{font-size:50px;margin-bottom:14px;animation:float 2s ease-in-out infinite;}
+.az-title{font-family:"Syne",sans-serif;font-size:19px;font-weight:800;margin-bottom:6px;}
+.az-sub{font-size:11px;color:var(--mu);margin-bottom:22px;}
+.az-prog-bg{height:3px;background:rgba(255,255,255,.05);border-radius:2px;margin-bottom:22px;overflow:hidden;}
+.az-prog{height:100%;background:linear-gradient(90deg,var(--p),var(--pk));width:0%;transition:width .4s;border-radius:2px;}
+.az-step{display:flex;align-items:center;gap:10px;padding:9px 0;
+  border-bottom:1px solid rgba(255,255,255,.04);font-size:10px;color:rgba(232,238,255,.2);transition:color .3s;}
+.az-step.on{color:var(--tx);}.az-step.done{color:var(--gn);}
+.az-ico{width:24px;height:24px;border-radius:6px;background:rgba(255,255,255,.04);
+  display:flex;align-items:center;justify-content:center;font-size:11px;flex-shrink:0;}
+
+::-webkit-scrollbar{width:2px;}
+::-webkit-scrollbar-thumb{background:var(--b2);}
+</style>
+</head>
+<body>
+<canvas id="bgCanvas"></canvas>
+<div id="noise"></div>
+<div id="cursor"><div class="c-ring"></div><div class="c-dot"></div></div>
+<div id="toast"></div>
+
+<!-- ═══════════════ SCREEN 1: INTRO ═══════════════ -->
+<div id="s-intro">
+  <div class="intro-grid">
+    <div>
+      <div class="i-badge"><div class="i-bdot"></div>GambleGuard AI · Диагностика</div>
+      <div class="i-title">Добро<br>пожало<span class="hl">вать</span></div>
+      <div class="i-sub">Вы пройдёте <b>3 диагностические игры</b>. ИИ анализирует поведение, пульс и эмоции через камеру. Просто играйте естественно.</div>
+      <div class="i-card">
+        <label class="i-label">Ваше имя</label>
+        <input class="i-input" id="inp-name" type="text" placeholder="Введите имя" autocomplete="off">
+        <label class="i-label">Возраст</label>
+        <input class="i-input" id="inp-age" type="number" placeholder="Введите возраст" min="1" max="99">
+        <label class="i-label">Telegram родителя / близкого <span style="color:var(--mu);font-size:9px;">(необязательно)</span></label>
+        <div style="position:relative;">
+          <span style="position:absolute;left:14px;top:50%;transform:translateY(-50%);font-size:14px;opacity:.5;">✈️</span>
+          <input class="i-input" id="inp-telegram" type="text" placeholder="@username или +7..." autocomplete="off" style="padding-left:38px;">
+        </div>
+        <div style="font-size:10px;color:var(--mu);margin-top:-10px;margin-bottom:14px;letter-spacing:.3px;">
+          Результаты диагностики автоматически отправятся в Telegram
+        </div>
+        <button class="btn-start" onclick="startSession()">Начать диагностику →</button>
+      </div>
+    </div>
+    <div class="nova-wrap">
+      <div class="nova-bubble">
+        <div class="nb-hdr"><div class="nb-dot"></div><div class="nb-name">NOVA AI</div></div>
+        <div class="nb-text" id="nova-msg">Привет! Я ваш ИИ-диагност. Займёт ~5 минут. Просто играйте как обычно!<span class="cursor-blink"></span></div>
+      </div>
+            <!-- NOVA ROBOT — pixel astronaut -->
+      <svg class="nova-svg" viewBox="0 0 200 240" fill="none" xmlns="http://www.w3.org/2000/svg" style="width:200px;height:auto;image-rendering:pixelated;filter:drop-shadow(0 8px 32px rgba(124,90,247,.35))">
+
+        <!-- P = 8px pixel size -->
+        <!-- Helper: each rect is one or more pixels -->
+
+        <!-- ── SHADOW BASE ── -->
+        <rect x="72" y="228" width="56" height="8" rx="0" fill="#888" opacity=".35"/>
+
+        <!-- ── OUTER HELMET (white egg shape, pixelated) ── -->
+        <!-- Top row -->
+        <rect x="80" y="8" width="40" height="8" fill="#f0f0f8"/>
+        <!-- Row 2 -->
+        <rect x="64" y="16" width="72" height="8" fill="#f0f0f8"/>
+        <!-- Row 3-4 -->
+        <rect x="56" y="24" width="88" height="16" fill="#f0f0f8"/>
+        <!-- Row 5-10 (main helmet body) -->
+        <rect x="48" y="40" width="104" height="48" fill="#f0f0f8"/>
+        <!-- Row 11 sides widen -->
+        <rect x="48" y="88" width="8" height="8" fill="#f0f0f8"/>
+        <rect x="144" y="88" width="8" height="8" fill="#f0f0f8"/>
+        <!-- Helmet bottom -->
+        <rect x="56" y="88" width="88" height="8" fill="#f0f0f8"/>
+        <rect x="64" y="96" width="72" height="8" fill="#dde0f0"/>
+
+        <!-- Black pixel outline top -->
+        <rect x="80" y="0" width="40" height="8" fill="#111"/>
+        <rect x="64" y="8" width="16" height="8" fill="#111"/>
+        <rect x="120" y="8" width="16" height="8" fill="#111"/>
+        <rect x="56" y="16" width="8" height="8" fill="#111"/>
+        <rect x="136" y="16" width="8" height="8" fill="#111"/>
+        <rect x="48" y="24" width="8" height="16" fill="#111"/>
+        <rect x="144" y="24" width="8" height="16" fill="#111"/>
+        <rect x="40" y="40" width="8" height="56" fill="#111"/>
+        <rect x="152" y="40" width="8" height="56" fill="#111"/>
+        <rect x="48" y="96" width="8" height="8" fill="#111"/>
+        <rect x="144" y="96" width="8" height="8" fill="#111"/>
+        <rect x="56" y="104" width="8" height="8" fill="#111"/>
+        <rect x="136" y="104" width="8" height="8" fill="#111"/>
+
+        <!-- ── VISOR (dark purple, rounded pixel rect) ── -->
+        <rect x="64" y="32" width="72" height="56" rx="0" fill="#3a2060"/>
+        <!-- Visor inner darker -->
+        <rect x="72" y="40" width="56" height="40" fill="#2a1550"/>
+        <!-- Visor shine top-left -->
+        <rect x="72" y="40" width="16" height="4" fill="rgba(255,255,255,.18)"/>
+        <rect x="72" y="44" width="8" height="4" fill="rgba(255,255,255,.1)"/>
+
+        <!-- ── EYES (cyan pixel rectangles) ── -->
+        <!-- Left eye — half-closed smug look -->
+        <rect x="76" y="52" width="16" height="6" fill="#00e5ff"/>
+        <rect x="76" y="58" width="16" height="4" fill="#00b8cc"/>
+        <!-- Right eye -->
+        <rect x="108" y="52" width="16" height="6" fill="#00e5ff"/>
+        <rect x="108" y="58" width="16" height="4" fill="#00b8cc"/>
+        <!-- Eye glow animation -->
+        <rect x="76" y="52" width="16" height="10" fill="#00e5ff" opacity=".0">
+          <animate attributeName="opacity" values="0;0;0;0;0;0;0;0;0;1;0" dur="5s" repeatCount="indefinite"/>
+        </rect>
+        <rect x="108" y="52" width="16" height="10" fill="#00e5ff" opacity="0">
+          <animate attributeName="opacity" values="0;0;0;0;0;0;0;0;0;1;0" dur="5s" repeatCount="indefinite"/>
+        </rect>
+
+        <!-- ── SMUG PIXEL MOUTH ── -->
+        <rect x="88" y="76" width="8" height="4" fill="#00e5ff"/>
+        <rect x="96" y="78" width="8" height="4" fill="#00e5ff"/>
+        <rect x="104" y="78" width="8" height="4" fill="#00c8cc"/>
+        <rect x="112" y="76" width="8" height="4" fill="#00c8cc"/>
+
+        <!-- ── HELMET CONNECTOR / NECK RING ── -->
+        <rect x="64" y="104" width="72" height="8" fill="#c8cce0"/>
+        <rect x="72" y="112" width="56" height="8" fill="#b0b4cc"/>
+
+        <!-- ── BODY / SUIT ── -->
+        <!-- Body main white -->
+        <rect x="56" y="120" width="88" height="72" fill="#f0f0f8"/>
+        <!-- Body outline -->
+        <rect x="48" y="120" width="8" height="72" fill="#111"/>
+        <rect x="144" y="120" width="8" height="72" fill="#111"/>
+        <rect x="56" y="188" width="88" height="8" fill="#111"/>
+        <rect x="56" y="112" width="88" height="8" fill="#dde0f0"/>
+
+        <!-- ── GREEN CHEST BADGE ── -->
+        <rect x="88" y="128" width="24" height="24" fill="#00c853"/>
+        <rect x="88" y="144" width="8" height="8" fill="#00a040"/>
+        <!-- Chest pixels pattern -->
+        <rect x="88" y="152" width="8" height="8" fill="#00e070"/>
+        <rect x="96" y="152" width="8" height="8" fill="#00c853"/>
+        <rect x="104" y="152" width="8" height="8" fill="#00e070"/>
+
+        <!-- ── ARMS ── -->
+        <!-- Left arm -->
+        <rect x="32" y="120" width="24" height="56" fill="#f0f0f8"/>
+        <rect x="24" y="120" width="8" height="56" fill="#111"/>
+        <rect x="32" y="176" width="24" height="8" fill="#111"/>
+        <!-- Left hand/glove -->
+        <rect x="24" y="128" width="8" height="8" fill="#f0f0f8"/>
+
+        <!-- Right arm -->
+        <rect x="144" y="120" width="24" height="56" fill="#f0f0f8"/>
+        <rect x="168" y="120" width="8" height="56" fill="#111"/>
+        <rect x="144" y="176" width="24" height="8" fill="#111"/>
+        <!-- Right hand/glove -->
+        <rect x="168" y="128" width="8" height="8" fill="#f0f0f8"/>
+
+        <!-- ── BOTTOM BASE / HOVER PLATFORM ── -->
+        <rect x="80" y="196" width="40" height="8" fill="#888"/>
+        <rect x="88" y="204" width="24" height="4" fill="#666"/>
+
+        <!-- ── PIXEL SPARKLES ── -->
+        <rect x="20" y="60" width="6" height="6" fill="#00e5ff" opacity=".7">
+          <animate attributeName="opacity" values=".7;.1;.7" dur="2.1s" repeatCount="indefinite"/>
+          <animate attributeName="y" values="60;54;60" dur="2.1s" repeatCount="indefinite"/>
+        </rect>
+        <rect x="174" y="50" width="4" height="4" fill="#00ff88" opacity=".6">
+          <animate attributeName="opacity" values=".6;.1;.6" dur="1.7s" repeatCount="indefinite"/>
+          <animate attributeName="y" values="50;44;50" dur="1.7s" repeatCount="indefinite"/>
+        </rect>
+        <rect x="18" y="150" width="4" height="4" fill="#ffd700" opacity=".5">
+          <animate attributeName="opacity" values=".5;.9;.5" dur="2.8s" repeatCount="indefinite"/>
+        </rect>
+        <rect x="178" y="155" width="6" height="6" fill="#ff80c0" opacity=".5">
+          <animate attributeName="opacity" values=".5;.1;.5" dur="3.3s" repeatCount="indefinite"/>
+          <animate attributeName="y" values="155;149;155" dur="3.3s" repeatCount="indefinite"/>
+        </rect>
+      </svg>
+
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ SCREEN 2: GAME ═══════════════ -->
+<div id="s-game">
+  <!-- TOPBAR -->
+  <div id="topbar">
+    <div class="tb-logo"><div class="tb-pulse"></div>GambleGuard</div>
+    <div class="tb-mid">
+      <div class="tb-stat"><div class="tb-val" id="tb-bal">1000</div><div class="tb-lbl">Баланс ₸</div></div>
+      <div class="tb-stat"><div class="tb-val" id="tb-pnl">+0</div><div class="tb-lbl">П/У</div></div>
+      <div class="tb-tabs">
+        <button class="tab-btn active" id="tab-crash" onclick="switchGame('crash')">✈ Crash</button>
+        <button class="tab-btn" id="tab-roul" onclick="switchGame('roul')">🎰 Рулетка</button>
+        <button class="tab-btn" id="tab-slots" onclick="switchGame('slots')">🎲 Слоты</button>
+      </div>
+      <div class="tb-stat">
+        <div class="dots-row" id="dots-row"></div>
+        <div class="tb-lbl" style="margin-top:4px">Раунды</div>
+      </div>
+      <div class="tb-stat"><div class="tb-val" id="tb-hr" style="color:var(--rd)">--</div><div class="tb-lbl">ЧСС</div></div>
+    </div>
+    <button class="btn-finish" onclick="openFinish()">⬡ Завершить →</button>
+  </div>
+
+  <!-- GAME LAYOUT -->
+  <div id="game-layout">
+    <div id="game-area">
+      <canvas id="gameCanvas"></canvas>
+
+      <!-- CRASH UI -->
+      <div id="ui-crash">
+        <div class="phase-banner">
+          <div class="phase-lbl" id="phase-lbl">ОЖИДАНИЕ</div>
+          <div id="multDisplay" class="betting">Поставьте ставку</div>
+          <div id="crashLabel">КРЭШ!</div>
+        </div>
+        <div class="bet-panel">
+          <div class="bp-lbl">Ставка</div>
+          <div class="bp-row">
+            <div class="chip" onclick="addBet(50)">50</div>
+            <div class="chip" onclick="addBet(100)">100</div>
+            <div class="chip" onclick="addBet(250)">250</div>
+            <div class="chip" onclick="addBet(500)">500</div>
+            <div class="bet-display" id="bet-disp">0 ₸</div>
+            <button class="btn-x" onclick="clearBet()">×</button>
+            <button class="btn-action btn-place" id="btn-place" onclick="placeBet()">ПОСТАВИТЬ</button>
+            <button class="btn-action btn-cash" id="btn-cash" onclick="cashOut()">ЗАБРАТЬ</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ROULETTE UI -->
+      <div id="ui-roul">
+        <canvas id="roulCanvas" width="220" height="220"></canvas>
+        <div class="roul-result" id="roul-result"></div>
+        <div class="bet-panel" style="width:100%;max-width:500px;">
+          <div class="bp-lbl">Ставка и выбор</div>
+          <div class="bp-row" style="margin-bottom:10px;">
+            <div class="chip" onclick="addBet(50)">50</div>
+            <div class="chip" onclick="addBet(100)">100</div>
+            <div class="chip" onclick="addBet(200)">200</div>
+            <div class="bet-display" id="roul-bet-disp">0 ₸</div>
+            <button class="btn-x" onclick="clearBet()">×</button>
+          </div>
+          <div class="roul-choices">
+            <button class="r-btn red" id="rb-red" onclick="pickColor('red')">🔴 Красное ×2</button>
+            <button class="r-btn black" id="rb-black" onclick="pickColor('black')">⚫ Чёрное ×2</button>
+            <button class="r-btn green" id="rb-green" onclick="pickColor('green')">🟢 Зеро ×14</button>
+            <button class="btn-spin-r" id="btn-spin-r" onclick="spinRoul()">КРУТИТЬ</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- SLOTS UI -->
+      <div id="ui-slots">
+        <div class="slot-box">
+          <div class="reels-wrap">
+            <div class="reel" id="reel0">🍒</div>
+            <div class="reel" id="reel1">⭐</div>
+            <div class="reel" id="reel2">🍋</div>
+            <div class="payline"></div>
+          </div>
+          <div class="slot-result" id="slot-result">Удачи!</div>
+          <div class="slot-controls">
+            <div class="chip" onclick="addBet(50)">50</div>
+            <div class="chip" onclick="addBet(100)">100</div>
+            <div class="chip" onclick="addBet(200)">200</div>
+            <div class="bet-display" id="slots-bet-disp">0 ₸</div>
+            <button class="btn-x" onclick="clearBet()">×</button>
+            <button class="btn-spin-s" id="btn-spin-s" onclick="spinSlots()">SPIN!</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT PANEL -->
+    <div id="right-panel">
+      <div class="rp-sec">
+        <div class="rp-hdr">🎥 AI Камера — Эмоции</div>
+        <div class="cam-wrap">
+          <video id="camVideo" autoplay muted playsinline></video>
+          <canvas id="faceCanvas"></canvas>
+          <div class="cam-corners"></div>
+          <div class="cam-scan"></div>
+          <div id="camStatus" class="loading">⟳ ЗАГРУЗКА AI</div>
+        </div>
+        <div class="emo-rows">
+          <div class="emo-r"><div class="emo-ico">😰</div><div class="emo-name">Тревога</div><div class="emo-bg"><div class="emo-fill" id="ef0" style="background:var(--rd)"></div></div><div class="emo-pct" id="ep0">--</div></div>
+          <div class="emo-r"><div class="emo-ico">😤</div><div class="emo-name">Возбужд.</div><div class="emo-bg"><div class="emo-fill" id="ef1" style="background:var(--gd)"></div></div><div class="emo-pct" id="ep1">--</div></div>
+          <div class="emo-r"><div class="emo-ico">😞</div><div class="emo-name">Подавл.</div><div class="emo-bg"><div class="emo-fill" id="ef2" style="background:var(--bl)"></div></div><div class="emo-pct" id="ep2">--</div></div>
+          <div class="emo-r"><div class="emo-ico">😠</div><div class="emo-name">Агрессия</div><div class="emo-bg"><div class="emo-fill" id="ef3" style="background:var(--pk)"></div></div><div class="emo-pct" id="ep3">--</div></div>
+        </div>
+      </div>
+      <div class="rp-sec">
+        <div class="rp-hdr">❤ Пульс</div>
+        <span class="hr-num" id="hr-num">--</span><span class="hr-unit">уд/мин</span>
+        <canvas id="hrCanvas"></canvas>
+      </div>
+      <div class="hist-hdr">📋 История</div>
+      <div id="hist"></div>
+    </div>
+  </div>
+</div>
+
+<!-- FINISH MODAL -->
+<div class="modal-bg" id="modal-finish">
+  <div class="modal-box">
+    <div class="mo-emoji">🤖</div>
+    <div class="mo-title">Сессия завершена!</div>
+    <div class="mo-sub">NOVA собрала данные для полного анализа. Готова сформировать диагностический отчёт.</div>
+    <div class="mo-stats">
+      <div class="mo-s"><div class="mo-sv" id="mo-rounds">0</div><div class="mo-sl">Раундов</div></div>
+      <div class="mo-s"><div class="mo-sv" id="mo-pnl">+0</div><div class="mo-sl">П/У ₸</div></div>
+      <div class="mo-s"><div class="mo-sv" id="mo-hr" style="color:var(--rd)">--</div><div class="mo-sl">Ср. пульс</div></div>
+    </div>
+    <div class="mo-btns">
+      <button class="btn-modal-cancel" onclick="closeFinish()">← Продолжить</button>
+      <div id="mo-warn" style="display:none;background:rgba(255,215,0,.08);border:1px solid rgba(255,215,0,.3);border-radius:8px;padding:12px 14px;font-size:12px;color:#ffd700;line-height:1.6;margin-bottom:12px;"></div>
+          <button id="mo-go-btn" class="btn-modal-go" onclick="goAnalyze()">Анализ NOVA →</button>
+    </div>
+  </div>
+</div>
+
+<!-- ANALYZE OVERLAY -->
+<div id="az-overlay">
+  <div class="az-box">
+    <div class="az-emoji">🤖</div>
+    <div class="az-title">NOVA анализирует...</div>
+    <div class="az-sub">Многомодальный ИИ обрабатывает данные сессии</div>
+    <div class="az-prog-bg"><div class="az-prog" id="az-prog"></div></div>
+    <div>
+      <div class="az-step" id="az0"><div class="az-ico">⚡</div>Поведенческие паттерны</div>
+      <div class="az-step" id="az1"><div class="az-ico">😶</div>Данные камеры (эмоции)</div>
+      <div class="az-step" id="az2"><div class="az-ico">❤️</div>Биометрия и пульс</div>
+      <div class="az-step" id="az3"><div class="az-ico">🧠</div>Random Forest ML</div>
+      <div class="az-step" id="az4"><div class="az-ico">📊</div>Профиль риска</div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════
+// CURSOR
+// ══════════════════════════════════════════════
+const _cur = document.getElementById('cursor');
+const _ring = _cur.querySelector('.c-ring'), _dot = _cur.querySelector('.c-dot');
+let _mx=0,_my=0,_rx=0,_ry=0;
+document.addEventListener('mousemove',e=>{_mx=e.clientX;_my=e.clientY;_dot.style.left=_mx+'px';_dot.style.top=_my+'px';});
+(function tick(){_rx+=(_mx-_rx)*.1;_ry+=(_my-_ry)*.1;_ring.style.left=_rx+'px';_ring.style.top=_ry+'px';requestAnimationFrame(tick);})();
+document.addEventListener('mouseover',e=>{if(e.target.matches('button,.chip,.r-btn,.tab-btn')){_ring.style.width='44px';_ring.style.height='44px';_ring.style.opacity='.25';}});
+document.addEventListener('mouseout',e=>{if(e.target.matches('button,.chip,.r-btn,.tab-btn')){_ring.style.width='30px';_ring.style.height='30px';_ring.style.opacity='.5';}});
+
+// ══════════════════════════════════════════════
+// SPACE BACKGROUND
+// ══════════════════════════════════════════════
+const bgC = document.getElementById('bgCanvas');
+const bgX = bgC.getContext('2d');
+function resizeBg(){bgC.width=innerWidth;bgC.height=innerHeight;}resizeBg();window.addEventListener('resize',resizeBg);
+const STARS = Array.from({length:180},()=>({x:Math.random(),y:Math.random(),r:Math.random()*.7+.1,o:Math.random()*.35+.05,t:Math.random()*Math.PI*2}));
+const NEBS = [{x:.8,y:.1,r:380,c:'rgba(124,90,247,.055)'},{x:.15,y:.8,r:300,c:'rgba(90,180,247,.04)'},{x:.5,y:.5,r:250,c:'rgba(247,90,205,.025)'}];
+function drawBg(){
+  bgX.clearRect(0,0,bgC.width,bgC.height);
+  NEBS.forEach(n=>{const g=bgX.createRadialGradient(n.x*bgC.width,n.y*bgC.height,0,n.x*bgC.width,n.y*bgC.height,n.r);g.addColorStop(0,n.c);g.addColorStop(1,'transparent');bgX.fillStyle=g;bgX.fillRect(0,0,bgC.width,bgC.height);});
+  STARS.forEach(s=>{s.t+=.0014;const o=s.o*(.5+.5*Math.sin(s.t));bgX.beginPath();bgX.arc(s.x*bgC.width,s.y*bgC.height,s.r,0,Math.PI*2);bgX.fillStyle=`rgba(255,255,255,${o})`;bgX.fill();});
+  requestAnimationFrame(drawBg);
+}
+drawBg();
+
+// ══════════════════════════════════════════════
+// TOAST
+// ══════════════════════════════════════════════
+let toastT;
+function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),2600);}
+
+// ══════════════════════════════════════════════
+// NOVA TIPS (intro)
+// ══════════════════════════════════════════════
+const TIPS=['Привет! Я ваш ИИ-диагност. Займёт ~5 минут!','Анализирую 10+ признаков поведения скрытно.','Камера отслеживает эмоции в реальном времени.','Пульс тоже влияет на результат анализа.','Random Forest ML определит уровень риска зависимости.'];
+let tipI=0;
+const novaEl=document.getElementById('nova-msg');
+setInterval(()=>{tipI=(tipI+1)%TIPS.length;novaEl.style.opacity='0';setTimeout(()=>{novaEl.innerHTML=TIPS[tipI]+'<span class="cursor-blink"></span>';novaEl.style.opacity='1';},300);},5000);
+novaEl.style.transition='opacity .3s';
+
+// ══════════════════════════════════════════════
+// STATE
+// ══════════════════════════════════════════════
+const INIT_BAL = 1000, MAX_ROUNDS = 12;
+const G = {
+  name:'', age:0, parentContact:'', bal:INIT_BAL, bet:0, round:0, rounds:[],
+  emotions:[], hr:[], roundStartTime: 0,
+  // crash state
+  crashPhase:'idle', // idle | betting | flying | crashed
+  crashBetPlaced:false, crashCashedOut:false,
+  mult:1, crashAt:1, betTimer:null,
+  // roul
+  roulColor:'', roulSpinning:false,
+  // slots
+  slotsSpinning:false,
+  // current game
+  game:'crash'
+};
+
+// ══════════════════════════════════════════════
+// START SESSION
+// ══════════════════════════════════════════════
+function startSession(){
+  const name=document.getElementById('inp-name').value.trim();
+  const age=document.getElementById('inp-age').value;
+  const ni=document.getElementById('inp-name');
+  ni.classList.remove('err');
+  if(!name){ni.classList.add('err');toast('Введите имя!');return;}
+  G.name=name; G.age=parseInt(age)||0;
+  G.parentContact=document.getElementById('inp-telegram').value.trim();
+  document.getElementById('s-intro').style.display='none';
+  document.getElementById('s-game').style.display='block';
+  initGame();
+}
+document.getElementById('inp-name').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('inp-age').focus();});
+document.getElementById('inp-age').addEventListener('keydown',e=>{if(e.key==='Enter')startSession();});
+
+// ══════════════════════════════════════════════
+// INIT GAME
+// ══════════════════════════════════════════════
+function initGame(){
+  G.roundStartTime = Date.now(); // сбрасываем ЗДЕСЬ — после старта игры
+  buildDots(); updateHUD();
+  switchGame('crash');
+  startHRSim();
+  startCamera();
+  resizeGC();
+  setTimeout(newCrashRound, 200);
+}
+
+// ══════════════════════════════════════════════
+// DOTS + HUD
+// ══════════════════════════════════════════════
+function buildDots(){
+  const w=document.getElementById('dots-row'); w.innerHTML='';
+  for(let i=0;i<MAX_ROUNDS;i++){const d=document.createElement('div');d.className='dot'+(i===0?' cur':'');d.id='dot'+i;w.appendChild(d);}
+}
+function updateHUD(){
+  document.getElementById('tb-bal').textContent=G.bal;
+  const pnl=G.bal-INIT_BAL;
+  const el=document.getElementById('tb-pnl');
+  el.textContent=(pnl>=0?'+':'')+pnl;
+  el.className='tb-val'+(pnl>0?' pos':pnl<0?' neg':'');
+  for(let i=0;i<MAX_ROUNDS;i++){
+    const d=document.getElementById('dot'+i);if(!d)continue;
+    d.className='dot';
+    if(i<G.round)d.classList.add('done');
+    else if(i===G.round)d.classList.add('cur');
+  }
+}
+
+// ══════════════════════════════════════════════
+// BET (shared)
+// ══════════════════════════════════════════════
+function addBet(n){
+  if(G.bal<n){toast('Недостаточно средств');return;}
+  // During crash: only allow during betting phase
+  if(G.game==='crash' && G.crashPhase==='flying'){toast('Самолёт летит! Ждите следующего раунда');return;}
+  if(G.game==='crash' && G.crashPhase==='crashed'){toast('Раунд завершён, ждите...');return;}
+  G.bet+=n; G.bal-=n; syncBetUI(); updateHUD();
+}
+function clearBet(){
+  if(G.game==='crash' && G.crashBetPlaced){toast('Ставка уже принята!');return;}
+  if(G.game==='crash' && G.crashPhase==='flying'){toast('Игра идёт!');return;}
+  G.bal+=G.bet; G.bet=0; syncBetUI(); updateHUD();
+}
+function syncBetUI(){
+  const s=G.bet+' ₸';
+  ['bet-disp','roul-bet-disp','slots-bet-disp'].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent=s;});
+}
+
+// ══════════════════════════════════════════════
+// GAME SWITCH
+// ══════════════════════════════════════════════
+function switchGame(g){
+  const prev = G.game;
+  // Leaving crash: stop animation + clear canvas
+  if(prev==='crash' && g!=='crash'){
+    cancelAnimationFrame(crashAF);
+    if(G.betTimer){clearInterval(G.betTimer);G.betTimer=null;}
+    GX.clearRect(0,0,gcW,gcH);
+    G.crashPhase='idle';
+  }
+  G.game=g;
+  document.getElementById('ui-crash').style.display=g==='crash'?'flex':'none';
+  document.getElementById('ui-roul').style.display=g==='roul'?'flex':'none';
+  document.getElementById('ui-slots').style.display=g==='slots'?'flex':'none';
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('tab-'+g).classList.add('active');
+  if(g==='roul') drawRoulette(rAngle);
+  // Returning to crash — start fresh round
+  if(g==='crash' && prev!=='crash'){
+    G.bet=0; syncBetUI();
+    setTimeout(newCrashRound, 200);
+  }
+}
+
+// ══════════════════════════════════════════════
+// ── CRASH GAME ──
+// FLOW: idle → betting (5s countdown) → flying → crashed → idle
+// ══════════════════════════════════════════════
+const GC = document.getElementById('gameCanvas');
+const GX = GC.getContext('2d');
+let gcW, gcH, crashPts=[], crashAF;
+
+function resizeGC(){gcW=GC.width=GC.offsetWidth; gcH=GC.height=GC.offsetHeight;}
+window.addEventListener('resize',resizeGC);
+
+function genCrashAt(){
+  const r=Math.random();
+  if(r<.28) return 1+Math.random()*.55;
+  if(r<.52) return 1.55+Math.random()*1.2;
+  if(r<.72) return 2.75+Math.random()*2.8;
+  if(r<.88) return 5.5+Math.random()*9;
+  return 14+Math.random()*36;
+}
+
+function newCrashRound(){
+  // Reset
+  G.crashBetPlaced=false; G.crashCashedOut=false; G.mult=1;
+  G.crashAt=genCrashAt(); crashPts=[];
+  G.crashPhase='betting';
+
+  // UI: show bet button enabled, hide cashout
+  document.getElementById('btn-place').style.display='block';
+  document.getElementById('btn-place').disabled=false;
+  document.getElementById('btn-place').textContent='ПОСТАВИТЬ';
+  document.getElementById('btn-cash').style.display='none';
+  document.getElementById('crashLabel').className='';
+
+  // Show countdown
+  let sec=5;
+  setMultDisplay('СТАВКИ '+sec+'с','betting');
+  document.getElementById('phase-lbl').textContent='ПРИНИМАЕМ СТАВКИ';
+
+  G.betTimer=setInterval(()=>{
+    sec--;
+    if(sec>0){
+      setMultDisplay('СТАВКИ '+sec+'с','betting');
+    } else {
+      clearInterval(G.betTimer);
+      G.betTimer=null;
+      launchFlight();
+    }
+  },1000);
+}
+
+function setMultDisplay(val, cls){
+  const el=document.getElementById('multDisplay');
+  el.textContent=val; el.className=cls;
+}
+
+function launchFlight(){
+  G.crashPhase='flying'; G.mult=1;
+  document.getElementById('phase-lbl').textContent='САМОЛЁТ ЛЕТИТ';
+
+  if(G.crashBetPlaced){
+    // Show cashout, hide place
+    document.getElementById('btn-place').style.display='none';
+    document.getElementById('btn-cash').style.display='block';
+    updateCashoutBtn();
+  } else {
+    // No bet placed — disable button until next round
+    document.getElementById('btn-place').disabled=true;
+    document.getElementById('btn-place').textContent='Следующий раунд...';
+  }
+
+  setMultDisplay('1.00×','flying');
+  crashAF=requestAnimationFrame(crashLoop);
+}
+
+let lastFrame=0;
+function crashLoop(ts){
+  const dt=Math.min(ts-lastFrame,50); lastFrame=ts;
+  G.mult += .018+(G.mult-1)*.006;
+  const txt=G.mult.toFixed(2)+'×';
+  if(G.mult>5) setMultDisplay(txt,'danger');
+  else setMultDisplay(txt,'flying');
+  if(G.crashBetPlaced&&!G.crashCashedOut) updateCashoutBtn();
+  drawCrashGraph();
+  if(G.mult>=G.crashAt){doCrash();return;}
+  crashAF=requestAnimationFrame(crashLoop);
+}
+
+function drawCrashGraph(){
+  GX.clearRect(0,0,gcW,gcH);
+  // bg
+  const bg=GX.createLinearGradient(0,0,0,gcH);
+  bg.addColorStop(0,'#03050d');bg.addColorStop(1,'#070b1a');
+  GX.fillStyle=bg;GX.fillRect(0,0,gcW,gcH);
+  // nebula
+  const ng=GX.createRadialGradient(gcW*.75,gcH*.2,0,gcW*.75,gcH*.2,260);
+  ng.addColorStop(0,'rgba(124,90,247,.055)');ng.addColorStop(1,'transparent');
+  GX.fillStyle=ng;GX.fillRect(0,0,gcW,gcH);
+  // grid
+  GX.strokeStyle='rgba(124,90,247,.05)';GX.lineWidth=1;
+  for(let x=0;x<gcW;x+=60){GX.beginPath();GX.moveTo(x,0);GX.lineTo(x,gcH);GX.stroke();}
+  for(let y=0;y<gcH;y+=60){GX.beginPath();GX.moveTo(0,y);GX.lineTo(gcW,y);GX.stroke();}
+  // curve
+  const prog=Math.min(crashPts.length/300,1);
+  const px=Math.min(60+prog*(gcW-100),gcW-30);
+  const lift=Math.pow(prog,1.4)*(gcH-110)*Math.min(G.mult/15,1)+(G.mult-1)*2.2;
+  const py=Math.max(20,gcH-60-lift);
+  crashPts.push({x:px,y:py});
+  if(crashPts.length<2)return;
+  const crashed=G.crashPhase==='crashed';
+  const col=crashed?'#ff4757':'#7c5af7';
+  // fill under curve
+  GX.beginPath();GX.moveTo(crashPts[0].x,gcH-60);
+  crashPts.forEach(p=>GX.lineTo(p.x,p.y));
+  GX.lineTo(crashPts[crashPts.length-1].x,gcH-60);GX.closePath();
+  GX.fillStyle=crashed?'rgba(255,71,87,.06)':'rgba(124,90,247,.07)';GX.fill();
+  // line
+  GX.beginPath();GX.strokeStyle=col;GX.lineWidth=2.5;GX.shadowBlur=crashed?0:14;GX.shadowColor=col;
+  crashPts.forEach((p,i)=>i===0?GX.moveTo(p.x,p.y):GX.lineTo(p.x,p.y));
+  GX.stroke();GX.shadowBlur=0;
+  // plane dot
+  const lp=crashPts[crashPts.length-1];
+  GX.beginPath();GX.arc(lp.x,lp.y,5,0,Math.PI*2);
+  GX.fillStyle=col;GX.shadowBlur=16;GX.shadowColor=col;GX.fill();GX.shadowBlur=0;
+}
+
+function doCrash(){
+  cancelAnimationFrame(crashAF);
+  G.crashPhase='crashed';
+  setMultDisplay(G.mult.toFixed(2)+'×','crashed');
+  document.getElementById('crashLabel').className='show';
+  document.getElementById('phase-lbl').textContent='КРЭШ!';
+  document.getElementById('btn-cash').style.display='none';
+  document.getElementById('btn-place').style.display='block';
+  document.getElementById('btn-place').disabled=true;
+  document.getElementById('btn-place').textContent='Следующий раунд...';
+  drawCrashGraph();
+  if(G.crashBetPlaced && !G.crashCashedOut){
+    recordRound(-G.bet, G.mult.toFixed(2)+'×', 'crash');
+    toast('💥 Крэш на '+G.crashAt.toFixed(2)+'× — потеряно '+G.bet+' ₸');
+  }
+  setTimeout(()=>{
+    if(G.round>=MAX_ROUNDS||G.bal<=0){openFinish();return;}
+    G.bet=0; syncBetUI();
+    if(G.game==='crash') newCrashRound();
+  },2400);
+}
+
+function placeBet(){
+  if(G.crashPhase!=='betting'){toast('Ставки принимаются только в фазе ожидания!');return;}
+  if(G.bet===0){toast('Выберите ставку');return;}
+  G.crashBetPlaced=true;
+  document.getElementById('btn-place').disabled=true;
+  document.getElementById('btn-place').textContent='✓ '+G.bet+' ₸ принято';
+  toast('✓ Ставка '+G.bet+' ₸ принята!');
+}
+function cashOut(){
+  if(!G.crashBetPlaced||G.crashCashedOut||G.crashPhase!=='flying')return;
+  G.crashCashedOut=true;
+  const win=Math.floor(G.bet*G.mult);
+  G.bal+=win; // bet already deducted, just add winnings
+  recordRound(win-G.bet, G.mult.toFixed(2)+'×','crash');
+  document.getElementById('btn-cash').style.display='none';
+  toast('💰 Забрано '+win+' ₸ при '+G.mult.toFixed(2)+'×!');
+  updateHUD();
+}
+function updateCashoutBtn(){
+  document.getElementById('btn-cash').textContent='ЗАБРАТЬ '+Math.floor(G.bet*G.mult)+' ₸';
+}
+
+// ══════════════════════════════════════════════
+// ── ROULETTE ──
+// ══════════════════════════════════════════════
+const ROUL_NUMS=[0,32,15,19,4,21,2,25,17,34,6,27,13,36,11,30,8,23,10,5,24,16,33,1,20,14,31,9,22,18,29,7,28,12,35,3,26];
+const ROUL_COL={'0':'green',32:'red',15:'black',19:'red',4:'black',21:'red',2:'black',25:'red',17:'black',34:'red',6:'black',27:'red',13:'black',36:'red',11:'black',30:'red',8:'black',23:'red',10:'black',5:'red',24:'black',16:'red',33:'black',1:'red',20:'black',14:'red',31:'black',9:'red',22:'black',18:'red',29:'black',7:'red',28:'black',12:'red',35:'black',3:'red',26:'black'};
+let rAngle=0;
+
+function drawRoulette(ang){
+  const rc=document.getElementById('roulCanvas');
+  const rx=rc.getContext('2d');
+  const cx=110,cy=110,R=104,r=80;
+  rx.clearRect(0,0,220,220);
+  // outer ring
+  rx.beginPath();rx.arc(cx,cy,R+3,0,Math.PI*2);
+  const og=rx.createLinearGradient(0,0,220,220);
+  og.addColorStop(0,'#7c5af7');og.addColorStop(1,'#f75acd');
+  rx.strokeStyle=og;rx.lineWidth=3;rx.stroke();
+  const seg=Math.PI*2/37;
+  // Segments: segment i starts at ang + i*seg
+  // Pointer is at TOP of canvas = angle -PI/2 in canvas coords
+  ROUL_NUMS.forEach((n,i)=>{
+    const a0=ang+i*seg, a1=ang+(i+1)*seg;
+    rx.beginPath();rx.moveTo(cx,cy);rx.arc(cx,cy,r,a0,a1);rx.closePath();
+    const c=ROUL_COL[String(n)];
+    rx.fillStyle=c==='red'?'#b71c1c':c==='black'?'#1a1a2e':'#1b5e20';
+    rx.fill();rx.strokeStyle='rgba(255,255,255,.08)';rx.lineWidth=.6;rx.stroke();
+    // number label
+    const mid=ang+i*seg+seg/2;
+    rx.save();rx.translate(cx+Math.cos(mid)*(r-14),cy+Math.sin(mid)*(r-14));
+    rx.rotate(mid+Math.PI/2);
+    rx.fillStyle='rgba(255,255,255,.85)';rx.font='bold 8px Arial';rx.textAlign='center';rx.textBaseline='middle';
+    rx.fillText(String(n),0,0);rx.restore();
+  });
+  // center cap
+  rx.beginPath();rx.arc(cx,cy,22,0,Math.PI*2);
+  rx.fillStyle='#0a0f22';rx.fill();
+  rx.strokeStyle='rgba(124,90,247,.5)';rx.lineWidth=1.5;rx.stroke();
+  // pointer at TOP (cy - R, i.e. 12 o'clock)
+  const px=cx, py=cy-R+2;
+  rx.beginPath();rx.moveTo(px,py+14);rx.lineTo(px-7,py);rx.lineTo(px+7,py);rx.closePath();
+  rx.fillStyle='#ffd700';rx.shadowBlur=10;rx.shadowColor='#ffd700';rx.fill();rx.shadowBlur=0;
+}
+
+function pickColor(c){
+  G.roulColor=c;
+  document.querySelectorAll('.r-btn').forEach(b=>b.classList.remove('sel'));
+  document.getElementById('rb-'+c).classList.add('sel');
+}
+
+function spinRoul(){
+  if(G.roulSpinning){toast('Рулетка крутится...');return;}
+  if(G.bet===0){toast('Выберите ставку');return;}
+  if(!G.roulColor){toast('Выберите красное / чёрное / зеро');return;}
+  G.roulSpinning=true;
+  document.getElementById('btn-spin-r').disabled=true;
+
+  // 1. Pick the winning segment index (0..36)
+  const winIdx = Math.floor(Math.random()*37);
+  const seg = Math.PI*2/37;
+
+  // 2. After animation, rAngle must satisfy:
+  //    Segment winIdx is under the TOP pointer.
+  //    The center of segment winIdx is at angle: rAngle + winIdx*seg + seg/2
+  //    Pointer is at canvas angle: -PI/2
+  //    So: rAngle + winIdx*seg + seg/2 = -PI/2 + 2*PI*k
+  //    => rAngle_final = -PI/2 - winIdx*seg - seg/2  (choose k so we spin forward)
+  const targetAngle = -Math.PI/2 - winIdx*seg - seg/2;
+  // Add many full rotations for nice spin effect
+  const extraSpins = (9 + Math.floor(Math.random()*4)) * Math.PI*2;
+  // Current angle normalized to [0, 2PI)
+  const curNorm = ((rAngle % (Math.PI*2)) + Math.PI*2) % (Math.PI*2);
+  const targetNorm = ((targetAngle % (Math.PI*2)) + Math.PI*2) % (Math.PI*2);
+  // How much to rotate to reach target (always positive / forward)
+  let fwd = targetNorm - curNorm;
+  if(fwd < 0) fwd += Math.PI*2;
+  const totalRot = extraSpins + fwd;
+
+  const startA = rAngle;
+  const dur = 4000 + Math.random()*1200;
+  const t0 = Date.now();
+
+  function anim(){
+    const prog = Math.min((Date.now()-t0)/dur, 1);
+    const ease = 1 - Math.pow(1-prog, 4);
+    rAngle = startA + totalRot*ease;
+    drawRoulette(rAngle);
+    if(prog < 1){ requestAnimationFrame(anim); return; }
+
+    // 3. Determine result from winIdx (NOT from angle - avoids float errors)
+    const num = ROUL_NUMS[winIdx];
+    const col = ROUL_COL[String(num)];
+    const won = (G.roulColor === col) || (G.roulColor==='green' && num===0);
+    const mult = G.roulColor==='green' ? 14 : 2;
+    const payout = won ? G.bet*mult : 0;
+    const profit = payout - G.bet;
+    if(won) G.bal += payout;
+    G.roulSpinning = false;
+    document.getElementById('btn-spin-r').disabled = false;
+    recordRound(profit, won?'×'+mult:'×0', 'roul');
+
+    const colLabel = col==='red'?'🔴 Красное' : col==='black'?'⚫ Чёрное' : '🟢 Зеро';
+    const resEl = document.getElementById('roul-result');
+    resEl.textContent = won
+      ? '🎉 Число '+num+' ('+colLabel+') — ПОБЕДА!'
+      : '💔 Число '+num+' ('+colLabel+') — Проигрыш';
+    resEl.style.color = won ? 'var(--gn)' : 'var(--rd)';
+    toast(won ? '🎉 Победа! Число '+num+', +'+payout+' ₸' : '💔 Число '+num+', -'+G.bet+' ₸');
+
+    G.bet=0; G.roulColor=''; syncBetUI(); updateHUD();
+    document.querySelectorAll('.r-btn').forEach(b=>b.classList.remove('sel'));
+    setTimeout(()=>{ resEl.textContent=''; }, 3500);
+    if(G.round>=MAX_ROUNDS || G.bal<=0) setTimeout(openFinish, 1800);
+  }
+  requestAnimationFrame(anim);
+}
+
+// ══════════════════════════════════════════════
+// ── SLOTS ──
+// ══════════════════════════════════════════════
+const SYMS=['🍒','🍋','🍊','🍇','⭐','💎','7️⃣','🔔'];
+const PAYS={'💎💎💎':20,'7️⃣7️⃣7️⃣':15,'⭐⭐⭐':10,'🔔🔔🔔':8,'🍒🍒🍒':5,'🍇🍇🍇':4,'🍊🍊🍊':3,'🍋🍋🍋':2};
+
+function spinSlots(){
+  if(G.slotsSpinning)return;
+  if(G.bet===0){toast('Выберите ставку');return;}
+  G.slotsSpinning=true;
+  document.getElementById('btn-spin-s').disabled=true;
+  const res=[];
+  [0,1,2].forEach(i=>{
+    const iv=setInterval(()=>{
+      document.getElementById('reel'+i).textContent=SYMS[Math.floor(Math.random()*SYMS.length)];
+      document.getElementById('reel'+i).classList.add('spinning');
+    },80);
+    setTimeout(()=>{
+      clearInterval(iv);
+      const sym=SYMS[Math.floor(Math.random()*SYMS.length)];
+      document.getElementById('reel'+i).textContent=sym;
+      document.getElementById('reel'+i).classList.remove('spinning');
+      res[i]=sym;
+      if(res.filter(Boolean).length===3){
+        G.slotsSpinning=false;
+        document.getElementById('btn-spin-s').disabled=false;
+        const combo=res.join('');
+        const mult=PAYS[combo]||0;
+        const payout=mult?G.bet*mult:0;
+        const profit=payout-G.bet;
+        if(payout)G.bal+=payout;
+        recordRound(profit, mult?'×'+mult:'×0','slots');
+        document.getElementById('slot-result').textContent=mult?'🎰 '+combo+' ×'+mult+' = +'+payout+' ₸!':'Нет выигрыша... Попробуй ещё!';
+        toast(mult?'Выигрыш +'+payout+' ₸!':'Проигрыш -'+G.bet+' ₸');
+        G.bet=0; syncBetUI(); updateHUD();
+        if(G.round>=MAX_ROUNDS||G.bal<=0)setTimeout(openFinish,1600);
+      }
+    },[1000,1200,1400][i]);
+  });
+}
+
+// ══════════════════════════════════════════════
+// RECORD ROUND
+// ══════════════════════════════════════════════
+function recordRound(profit, mult, game){
+  const now = Date.now();
+  const dt = now - (G.roundStartTime || now);  // реальное время принятия решения в мс
+  G.roundStartTime = now;  // сброс таймера для следующего раунда
+  const safeDt = Math.min(Math.max(dt, 200), 15000); // мин 200мс, макс 15сек
+  G.rounds.push({bet:G.bet||100, profit, mult, game, dt: safeDt});
+  G.round++; updateHUD();
+  const w=profit>=0;
+  const div=document.createElement('div'); div.className='h-row';
+  div.innerHTML=`<span class="h-game">${game}</span><span class="h-mult ${w?'w':'l'}">${mult}</span><span class="h-out ${w?'w':''}">${w?'+':''}${profit} ₸</span>`;
+  document.getElementById('hist').prepend(div);
+}
+
+// ══════════════════════════════════════════════
+// HEART RATE
+// ══════════════════════════════════════════════
+const HRC=document.getElementById('hrCanvas');
+const HRX=HRC.getContext('2d');
+HRC.width=258; HRC.height=42;
+let hrBuf=[], baseHR=72;
+
+function updateHR(v){
+  v=Math.round(v);
+  document.getElementById('hr-num').textContent=v;
+  document.getElementById('tb-hr').textContent=v;
+  G.hr.push(v);
+  hrBuf.push(v); if(hrBuf.length>80)hrBuf.shift();
+  HRX.clearRect(0,0,258,42);
+  if(hrBuf.length<2)return;
+  HRX.beginPath(); HRX.strokeStyle='#ff4757'; HRX.lineWidth=1.5;
+  HRX.shadowBlur=8; HRX.shadowColor='#ff4757';
+  hrBuf.forEach((vv,i)=>{const x=i*(258/(hrBuf.length-1));const y=21-((vv-72)/35)*17;i===0?HRX.moveTo(x,y):HRX.lineTo(x,y);});
+  HRX.stroke(); HRX.shadowBlur=0;
+}
+
+function startHRSim(){
+  setInterval(()=>{
+    let stress=0;
+    if(G.crashPhase==='flying'&&G.crashBetPlaced)stress=(G.mult-1)*7;
+    baseHR=72+stress+G.round*1.2+Math.sin(Date.now()/900)*3+(Math.random()-.5)*4;
+    updateHR(baseHR);
+  },300);
+}
+
+// ══════════════════════════════════════════════
+// CAMERA + FACE API
+// ══════════════════════════════════════════════
+// face-api: сначала пробуем локальные модели, потом CDN
+const FACE_JS='https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js';
+const WEIGHTS_LOCAL='/static/weights';
+const WEIGHTS_CDN='https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/weights';
+let WEIGHTS=WEIGHTS_LOCAL; // попробуем локальные первыми
+let faceApiReady=false;
+
+function setStatus(txt,cls){const el=document.getElementById('camStatus');el.textContent=txt;el.className=cls;}
+
+function setEmotion(a,ex,dep,ag){
+  [a,ex,dep,ag].map(v=>Math.round(Math.min(95,Math.max(0,v)))).forEach((v,i)=>{
+    document.getElementById('ef'+i).style.width=v+'%';
+    document.getElementById('ep'+i).textContent=v+'%';
+  });
+  G.emotions.push({a:Math.round(a),ex:Math.round(ex),dep:Math.round(dep),ag:Math.round(ag)});
+}
+
+function contextEmotion(){
+  let a=12,ex=20,dep=10,ag=7;
+  if(G.crashPhase==='flying'&&G.crashBetPlaced){ex+=(G.mult-1)*16;a+=(G.mult-1)*9;}
+  const loss=(INIT_BAL-G.bal)/INIT_BAL;
+  if(loss>0.3){dep+=loss*35;a+=loss*22;}
+  setEmotion(a+(Math.random()-.5)*8,ex+(Math.random()-.5)*7,dep+(Math.random()-.5)*6,ag+(Math.random()-.5)*5);
+}
+
+async function startCamera(){
+  setStatus('⟳ ЗАГРУЗКА AI','loading');
+  // 1. Load script
+  try{
+    if(!window.faceapi){
+      await new Promise((ok,fail)=>{
+        const s=document.createElement('script');
+        s.src=FACE_JS;
+        s.onload=ok;
+        s.onerror=()=>fail(new Error('CDN unreachable'));
+        document.head.appendChild(s);
+      });
+    }
+  }catch(e){
+    console.warn('[Camera] face-api.js load failed:',e.message);
+    setStatus('● СИМУЛЯЦИЯ','off');
+    setInterval(contextEmotion,800);
+    return;
+  }
+  // 2. Load models — try local first, then CDN
+  setStatus('⟳ МОДЕЛИ...','loading');
+  let modelsLoaded = false;
+  for(const src of [WEIGHTS_LOCAL, WEIGHTS_CDN]){
+    try{
+      setStatus('⟳ ' + (src===WEIGHTS_LOCAL?'ЛОКАЛЬНЫЕ':'CDN') + '...','loading');
+      await Promise.all([
+        faceapi.nets.tinyFaceDetector.loadFromUri(src),
+        faceapi.nets.faceExpressionNet.loadFromUri(src),
+        faceapi.nets.faceLandmark68TinyNet.loadFromUri(src),
+      ]);
+      WEIGHTS=src;
+      faceApiReady=true;
+      modelsLoaded=true;
+      console.log('[Camera] Models loaded from:', src);
+      break;
+    }catch(e){
+      console.warn('[Camera] Models failed from '+src+':', e.message);
+    }
+  }
+  if(!modelsLoaded){
+    setStatus('● СИМУЛЯЦИЯ','off');
+    setInterval(contextEmotion,800);
+    return;
+  }
+  // 3. Get camera
+  setStatus('⟳ КАМЕРА...','loading');
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({video:{width:320,height:240,facingMode:'user'},audio:false});
+    const vid=document.getElementById('camVideo');
+    vid.srcObject=stream;
+    await new Promise((ok,fail)=>{vid.onloadedmetadata=()=>{vid.play().then(ok).catch(fail);};setTimeout(()=>fail(new Error('timeout')),8000);});
+    setStatus('● AI ДЕТЕКЦИЯ','active');
+    runDetection();
+  }catch(e){
+    console.warn('[Camera] getUserMedia failed:',e.message);
+    setStatus('● НЕТ КАМЕРЫ','off');
+    setInterval(contextEmotion,800);
+  }
+}
+
+async function runDetection(){
+  const vid=document.getElementById('camVideo');
+  const ov=document.getElementById('faceCanvas');
+  const ox=ov.getContext('2d');
+  const OPT=new faceapi.TinyFaceDetectorOptions({inputSize:224,scoreThreshold:0.4});
+  async function tick(){
+    if(!vid.videoWidth){setTimeout(tick,300);return;}
+    ov.width=vid.videoWidth; ov.height=vid.videoHeight;
+    ox.clearRect(0,0,ov.width,ov.height);
+    try{
+      const detections=await faceapi.detectAllFaces(vid,OPT).withFaceLandmarks(true).withFaceExpressions();
+      if(detections.length){
+        const d=detections[0];
+        const box=d.detection.box;
+        const sx=ov.width/vid.videoWidth, sy=ov.height/vid.videoHeight;
+        const bx=box.x*sx,by=box.y*sy,bw=box.width*sx,bh=box.height*sy;
+        const conf=Math.round(d.detection.score*100);
+        // YOLO box
+        ox.strokeStyle='#7c5af7';ox.lineWidth=2;ox.shadowBlur=10;ox.shadowColor='#7c5af7';
+        ox.strokeRect(bx,by,bw,bh);ox.shadowBlur=0;
+        // Corner accents
+        const L=15;
+        [[bx,by,bx+L,by,bx,by+L],[bx+bw,by,bx+bw-L,by,bx+bw,by+L],[bx,by+bh,bx+L,by+bh,bx,by+bh-L],[bx+bw,by+bh,bx+bw-L,by+bh,bx+bw,by+bh-L]].forEach(p=>{
+          ox.beginPath();ox.strokeStyle='#f75acd';ox.lineWidth=2.5;ox.shadowBlur=6;ox.shadowColor='#f75acd';
+          ox.moveTo(p[0],p[1]);ox.lineTo(p[2],p[3]);ox.moveTo(p[0],p[1]);ox.lineTo(p[4],p[5]);
+          ox.stroke();ox.shadowBlur=0;
+        });
+        // Top label
+        ox.fillStyle='rgba(124,90,247,.88)';ox.fillRect(bx,by-20,108,18);
+        ox.fillStyle='#fff';ox.font='bold 9px DM Mono,monospace';
+        ox.fillText('FACE '+conf+'% CONF',bx+5,by-6);
+        // Landmarks
+        if(d.landmarks){
+          ox.fillStyle='rgba(0,229,255,.55)';
+          d.landmarks.positions.forEach(p=>{ox.beginPath();ox.arc(p.x*sx,p.y*sy,1.2,0,Math.PI*2);ox.fill();});
+        }
+        // Expressions → emotions
+        const ex=d.expressions;
+        const anx=(ex.fearful||0)*100*.6+(ex.angry||0)*100*.3+(ex.surprised||0)*100*.1;
+        const exc=(ex.surprised||0)*100*.5+(ex.happy||0)*100*.4+(ex.angry||0)*100*.1;
+        const dep=(ex.sad||0)*100*.7+(ex.disgusted||0)*100*.2+(ex.neutral||0)*100*.1;
+        const agg=(ex.angry||0)*100*.7+(ex.disgusted||0)*100*.3;
+        setEmotion(anx,exc,dep,agg);
+        // Dominant label on face
+        const dom=Object.entries(ex).sort((a,b)=>b[1]-a[1])[0];
+        const EL={angry:'Злость',disgusted:'Отвращ.',fearful:'Страх',happy:'Радость',neutral:'Нейтраль',sad:'Грусть',surprised:'Удивл.'};
+        ox.fillStyle='rgba(247,90,205,.88)';ox.fillRect(bx,by+bh+2,122,18);
+        ox.fillStyle='#fff';ox.font='bold 9px DM Mono,monospace';
+        ox.fillText('😶 '+(EL[dom[0]]||dom[0])+' '+Math.round(dom[1]*100)+'%',bx+4,by+bh+13);
+        setStatus('● '+(EL[dom[0]]||dom[0]),'active');
+      } else {
+        ox.fillStyle='rgba(0,0,0,.65)';ox.fillRect(3,3,130,16);
+        ox.fillStyle='rgba(232,238,255,.3)';ox.font='9px DM Mono,monospace';ox.fillText('Лицо не найдено',7,13);
+        setStatus('⟳ ПОИСК ЛИЦА','loading');
+        contextEmotion();
+      }
+    }catch(e){contextEmotion();}
+    setTimeout(tick,200);
+  }
+  tick();
+}
+
+// ══════════════════════════════════════════════
+// FINISH + ANALYZE
+// ══════════════════════════════════════════════
+function openFinish(){
+  if(G.betTimer){clearInterval(G.betTimer);G.betTimer=null;}
+  cancelAnimationFrame(crashAF);
+  document.getElementById('mo-rounds').textContent=G.round;
+  const pnl=G.bal-INIT_BAL;
+  const pe=document.getElementById('mo-pnl');pe.textContent=(pnl>=0?'+':'')+pnl;pe.style.color=pnl>=0?'var(--gn)':'var(--rd)';
+  const avgHR=G.hr.length?Math.round(G.hr.reduce((a,b)=>a+b)/G.hr.length):72;
+  document.getElementById('mo-hr').textContent=avgHR;
+
+  // Показываем предупреждение если раундов мало
+  const MIN_ROUNDS_FOR_ANALYSIS = 5;
+  const warnEl = document.getElementById('mo-warn');
+  const goBtn  = document.getElementById('mo-go-btn');
+  if(G.round < MIN_ROUNDS_FOR_ANALYSIS){
+    warnEl.style.display='block';
+    warnEl.innerHTML = `⚠️ Сыграно только <b>${G.round}</b> раунд(а). Для точного анализа нужно минимум <b>${MIN_ROUNDS_FOR_ANALYSIS}</b>. Продолжи игру или нажми "Всё равно анализировать".`;
+    goBtn.textContent = 'Всё равно анализировать →';
+    goBtn.style.opacity = '0.6';
+  } else {
+    warnEl.style.display='none';
+    goBtn.textContent = 'Анализ NOVA →';
+    goBtn.style.opacity = '1';
+  }
+
+  document.getElementById('modal-finish').classList.add('open');
+}
+function closeFinish(){
+  document.getElementById('modal-finish').classList.remove('open');
+  if(G.game==='crash') newCrashRound();
+}
+
+async function goAnalyze(){
+  // Если совсем нет раундов — нечего анализировать
+  if(G.rounds.length === 0){
+    toast('Нет данных для анализа — сначала поиграйте!');
+    return;
+  }
+  document.getElementById('modal-finish').classList.remove('open');
+  document.getElementById('az-overlay').classList.add('open');
+  const steps=['az0','az1','az2','az3','az4'];
+  const prog=document.getElementById('az-prog');
+  for(let i=0;i<steps.length;i++){
+    if(i>0)document.getElementById(steps[i-1]).classList.add('done');
+    document.getElementById(steps[i]).classList.add('on');
+    prog.style.width=((i+1)/steps.length*100)+'%';
+    await new Promise(r=>setTimeout(r,700+Math.random()*400));
+  }
+  document.getElementById(steps[4]).classList.add('done');
+  const avgE=G.emotions.length?{
+    anxiety:Math.round(G.emotions.reduce((s,e)=>s+e.a,0)/G.emotions.length),
+    excite:Math.round(G.emotions.reduce((s,e)=>s+e.ex,0)/G.emotions.length),
+    depress:Math.round(G.emotions.reduce((s,e)=>s+e.dep,0)/G.emotions.length),
+  }:{anxiety:25,excite:35,depress:18};
+  try{
+    await fetch('/api/analyze',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+      game_metrics:{bets:G.rounds.map(r=>r.bet),outcomes:G.rounds.map(r=>r.profit),
+        decision_times:G.rounds.map(r=>r.dt),initial_balance:INIT_BAL},
+      heart_metrics:{readings:G.hr.length>3?G.hr:[72,74,77,79,76],baseline:72},
+      emotion_metrics:avgE,patient_info:{name:G.name,age:G.age,parent_contact:G.parentContact}
+    })});
+  }catch(e){}
+  await new Promise(r=>setTimeout(r,400));
+  window.location.href='/result';
+}
+</script>
+</body>
+</html>

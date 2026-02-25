@@ -1,0 +1,1098 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GambleGuard — NOVA AI Терапевт</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Exo+2:wght@300;400;600;700;800&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root {
+  --green: #00ff88;
+  --green2: #00c864;
+  --dark: #080c0a;
+  --dark2: #0d1410;
+  --panel: rgba(10,18,13,0.97);
+  --gold: #c9a84c;
+  --red: #ff3355;
+  --scan: rgba(0,255,136,0.06);
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  background: var(--dark);
+  font-family: 'Exo 2', sans-serif;
+  color: #ccc;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+}
+
+/* CRT scanline background */
+body::before {
+  content:'';
+  position:fixed; inset:0;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(0,255,136,0.012) 2px,
+    rgba(0,255,136,0.012) 4px
+  );
+  pointer-events:none;
+  z-index:0;
+}
+body::after {
+  content:'';
+  position:fixed; inset:0;
+  background:
+    radial-gradient(ellipse at 50% 50%, rgba(0,40,20,0.3) 0%, rgba(8,12,10,0) 70%);
+  pointer-events:none;
+  z-index:0;
+}
+
+/* NAV */
+nav {
+  padding: 12px 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid rgba(0,255,136,0.12);
+  flex-shrink: 0;
+  background: rgba(4,8,6,0.95);
+  backdrop-filter: blur(20px);
+  position: relative;
+  z-index: 100;
+}
+.nav-logo {
+  font-family:'Orbitron',sans-serif;
+  font-size:14px; font-weight:900;
+  letter-spacing:8px; color:var(--green);
+  text-shadow: 0 0 20px rgba(0,255,136,0.5);
+}
+.nav-right {
+  display:flex; align-items:center; gap:20px;
+}
+.risk-pill {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px; letter-spacing: 3px;
+  padding: 5px 14px;
+  border: 1px solid;
+  text-transform: uppercase;
+}
+.risk-pill.r0 { border-color: rgba(0,255,136,0.4); color: #00ff88; }
+.risk-pill.r1 { border-color: rgba(255,204,0,0.4); color: #ffcc00; }
+.risk-pill.r2 { border-color: rgba(255,136,0,0.4); color: #ff8800; }
+.risk-pill.r3 { border-color: rgba(255,51,85,0.4); color: #ff3355; }
+
+/* MAIN LAYOUT */
+.chat-layout {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+  position: relative;
+  z-index: 1;
+}
+
+/* ===== ROBOT PANEL (LEFT) ===== */
+.robot-panel {
+  width: 280px;
+  flex-shrink: 0;
+  background: rgba(6,12,8,0.98);
+  border-right: 1px solid rgba(0,255,136,0.1);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 20px 16px;
+  gap: 16px;
+  overflow-y: auto;
+}
+
+/* ROBOT CHARACTER */
+.robot-character {
+  position: relative;
+  width: 160px;
+  height: 220px;
+  flex-shrink: 0;
+}
+
+/* Body */
+.robot-body {
+  position: absolute;
+  bottom: 0; left: 50%;
+  transform: translateX(-50%);
+  width: 100px; height: 110px;
+  background: linear-gradient(160deg, #3a4a3f 0%, #2a3530 60%, #1e2820 100%);
+  border: 1px solid rgba(0,255,136,0.2);
+  border-radius: 8px 8px 4px 4px;
+}
+/* Jacket details */
+.robot-body::before {
+  content:'';
+  position:absolute; top:10px; left:50%; transform:translateX(-50%);
+  width:2px; height:70px;
+  background: linear-gradient(to bottom, rgba(0,255,136,0.3), transparent);
+}
+.robot-body::after {
+  content:'';
+  position:absolute; bottom:8px; left:12px;
+  width:18px; height:12px;
+  background: rgba(0,255,136,0.08);
+  border:1px solid rgba(0,255,136,0.2);
+  border-radius:2px;
+}
+
+/* Neck */
+.robot-neck {
+  position: absolute;
+  bottom: 108px; left: 50%;
+  transform: translateX(-50%);
+  width: 18px; height: 20px;
+  background: #1a2a20;
+  border-left: 1px solid rgba(0,255,136,0.15);
+  border-right: 1px solid rgba(0,255,136,0.15);
+}
+
+/* Head */
+.robot-head {
+  position: absolute;
+  top: 16px; left: 50%;
+  transform: translateX(-50%);
+  width: 90px; height: 72px;
+  background: linear-gradient(135deg, #e8e0d0 0%, #c8c0b0 40%, #a8a098 100%);
+  border-radius: 8px;
+  border: 2px solid rgba(0,255,136,0.15);
+  box-shadow: 0 0 30px rgba(0,200,80,0.15), inset 0 1px 0 rgba(255,255,255,0.2);
+}
+
+/* Screen face */
+.robot-screen {
+  position: absolute;
+  top: 8px; left: 8px;
+  right: 8px; height: 42px;
+  background: #001a08;
+  border: 2px solid #333;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.robot-screen::before {
+  content:'';
+  position:absolute; inset:0;
+  background: repeating-linear-gradient(
+    0deg, transparent, transparent 3px,
+    rgba(0,255,136,0.04) 3px, rgba(0,255,136,0.04) 4px
+  );
+}
+
+/* Pixel face on screen */
+.pixel-face {
+  position: absolute; inset:0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+.pixel-row { display:flex; gap:2px; }
+.px {
+  width: 5px; height: 5px;
+  background: transparent;
+  border-radius: 0;
+}
+.px.on { background: #00ff88; box-shadow: 0 0 4px #00ff88; }
+.px.dim { background: rgba(0,255,136,0.2); }
+
+/* Talking animation on screen */
+@keyframes mouthTalk {
+  0%,100% { transform: scaleY(1); }
+  25% { transform: scaleY(0.3); }
+  50% { transform: scaleY(1); }
+  75% { transform: scaleY(0.6); }
+}
+.robot-screen .mouth-pixels.talking {
+  animation: mouthTalk 0.3s ease-in-out infinite;
+}
+
+/* Eyes blink */
+@keyframes blink {
+  0%,90%,100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.1); }
+}
+.robot-screen .eye-pixels {
+  animation: blink 3s ease-in-out infinite;
+}
+
+/* Hat */
+.robot-hat {
+  position: absolute;
+  top: 2px; left: 50%;
+  transform: translateX(-50%);
+  width: 106px; height: 24px;
+  background: linear-gradient(to bottom, #4a5040, #3a4030);
+  border-radius: 50% 50% 0 0 / 60% 60% 0 0;
+  border-bottom: 3px solid #2a3020;
+  z-index: 2;
+}
+.robot-hat::after {
+  content:'';
+  position:absolute; bottom:-6px; left:-8px; right:-8px; height:6px;
+  background: #3a4030;
+  border-radius: 2px;
+}
+
+/* Hat antenna */
+.robot-antenna {
+  position: absolute;
+  top: -16px; left: 28px;
+  width: 2px; height: 18px;
+  background: linear-gradient(to top, #666, #aaa);
+  z-index: 3;
+}
+.robot-antenna::after {
+  content:'';
+  position:absolute; top:-3px; left:-2px;
+  width:6px; height:6px; border-radius:50%;
+  background: #888;
+}
+
+/* Side buttons on head */
+.robot-btn-l, .robot-btn-r {
+  position: absolute;
+  bottom: 8px;
+  width: 10px; height: 10px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #3366aa, #112244);
+  border: 1px solid rgba(100,160,255,0.4);
+  box-shadow: 0 0 6px rgba(50,100,200,0.4);
+}
+.robot-btn-l { left: 10px; }
+.robot-btn-r { right: 10px; }
+
+/* Headphone */
+.robot-headphone {
+  position: absolute;
+  top: 20px; left: -4px;
+  width: 10px; height: 22px;
+  background: #222;
+  border-radius: 4px;
+  border: 1px solid #444;
+}
+.robot-headphone::after {
+  content:'';
+  position:absolute; top:4px; left:2px;
+  width:6px; height:14px; border-radius:2px;
+  background: linear-gradient(to bottom, #cc2233, #881122);
+}
+
+/* Float animation */
+@keyframes robotFloat {
+  0%,100% { transform: translateY(0px); }
+  50% { transform: translateY(-6px); }
+}
+.robot-character {
+  animation: robotFloat 3s ease-in-out infinite;
+}
+
+/* Body pocket badge */
+.robot-badge {
+  position:absolute; top:20px; right:8px;
+  width:24px; height:16px;
+  background: rgba(0,255,136,0.08);
+  border:1px solid rgba(0,255,136,0.25);
+  border-radius:2px;
+  display:flex; align-items:center; justify-content:center;
+  font-size:8px; color:rgba(0,255,136,0.6);
+  font-family:'Share Tech Mono',monospace;
+}
+
+/* Glow ring under robot */
+.robot-glow {
+  position:absolute; bottom:0; left:50%;
+  transform:translateX(-50%);
+  width:120px; height:12px;
+  background: radial-gradient(ellipse, rgba(0,255,136,0.2) 0%, transparent 70%);
+  border-radius:50%;
+}
+
+/* Voice status */
+.voice-status {
+  width: 100%;
+  padding: 12px 16px;
+  background: rgba(0,255,136,0.04);
+  border: 1px solid rgba(0,255,136,0.15);
+  border-radius: 4px;
+  text-align: center;
+}
+.voice-status-label {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 9px; letter-spacing: 3px;
+  color: rgba(0,255,136,0.4);
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+.voice-wave {
+  display: flex; gap: 3px;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+}
+.voice-bar {
+  width: 3px;
+  background: rgba(0,255,136,0.25);
+  border-radius: 2px;
+  transition: height 0.1s, background 0.1s;
+}
+@keyframes idleWave {
+  0%,100% { height: 4px; }
+  50% { height: 8px; }
+}
+.voice-bar { animation: idleWave 1.5s ease-in-out infinite; }
+.voice-bar:nth-child(2) { animation-delay: 0.1s; }
+.voice-bar:nth-child(3) { animation-delay: 0.2s; }
+.voice-bar:nth-child(4) { animation-delay: 0.15s; }
+.voice-bar:nth-child(5) { animation-delay: 0.3s; }
+.voice-bar:nth-child(6) { animation-delay: 0.05s; }
+.voice-bar:nth-child(7) { animation-delay: 0.25s; }
+.voice-bar:nth-child(8) { animation-delay: 0.35s; }
+
+.voice-wave.active .voice-bar {
+  background: var(--green);
+  box-shadow: 0 0 6px rgba(0,255,136,0.6);
+}
+.voice-wave.speaking .voice-bar {
+  background: var(--gold);
+  box-shadow: 0 0 6px rgba(201,168,76,0.6);
+}
+
+/* Techniques */
+.section-title {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 9px; letter-spacing: 3px;
+  color: rgba(0,255,136,0.35);
+  text-transform: uppercase;
+  width: 100%;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(0,255,136,0.08);
+}
+.technique-list { display:flex; flex-direction:column; gap:6px; width:100%; }
+.technique-btn {
+  font-size: 12px; font-family: 'Exo 2', sans-serif; font-weight:600;
+  padding: 9px 12px;
+  background: rgba(0,255,136,0.03);
+  border: 1px solid rgba(0,255,136,0.1);
+  color: rgba(255,255,255,0.45);
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.2s;
+  letter-spacing: 0.5px;
+}
+.technique-btn:hover {
+  background: rgba(0,255,136,0.08);
+  border-color: rgba(0,255,136,0.3);
+  color: var(--green);
+  padding-left: 16px;
+}
+
+.crisis-btn {
+  width: 100%;
+  padding: 11px;
+  background: rgba(255,51,85,0.06);
+  border: 1px solid rgba(255,51,85,0.3);
+  color: #ff3355;
+  font-size: 12px; letter-spacing: 1px; font-weight:600;
+  cursor: pointer;
+  font-family: 'Exo 2', sans-serif;
+  transition: all 0.2s;
+}
+.crisis-btn:hover { background: rgba(255,51,85,0.14); }
+
+.hotline-box {
+  width:100%; padding: 12px;
+  background: rgba(255,255,255,0.02);
+  border: 1px solid rgba(255,255,255,0.06);
+}
+.hotline-box p {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 13px; color: rgba(255,255,255,0.4);
+  line-height: 1.8;
+}
+.hotline-box span { font-size:10px; color:rgba(255,255,255,0.2); display:block; }
+
+/* ===== CHAT MAIN ===== */
+.chat-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: linear-gradient(180deg, rgba(0,15,8,0.6) 0%, rgba(4,10,6,0.8) 100%);
+}
+
+.messages-area {
+  flex: 1;
+  overflow-y: auto;
+  padding: 28px 36px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(0,255,136,0.15) transparent;
+}
+.messages-area::-webkit-scrollbar { width: 3px; }
+.messages-area::-webkit-scrollbar-thumb { background: rgba(0,255,136,0.15); }
+
+/* Message */
+.message {
+  display: flex;
+  gap: 12px;
+  max-width: 78%;
+  animation: msgReveal 0.35s cubic-bezier(0.16,1,0.3,1);
+}
+@keyframes msgReveal {
+  from { opacity:0; transform:translateY(12px) scale(0.98); }
+  to { opacity:1; transform:translateY(0) scale(1); }
+}
+.message.user { align-self: flex-end; flex-direction: row-reverse; }
+
+.msg-avatar {
+  width: 34px; height: 34px;
+  border-radius: 4px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  font-family: 'Share Tech Mono', monospace;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.message.bot .msg-avatar {
+  background: rgba(0,255,136,0.08);
+  border: 1px solid rgba(0,255,136,0.25);
+  color: var(--green);
+  font-size: 12px;
+}
+.message.user .msg-avatar {
+  background: rgba(201,168,76,0.08);
+  border: 1px solid rgba(201,168,76,0.25);
+  color: var(--gold);
+  font-size: 12px;
+}
+
+.msg-content { display:flex; flex-direction:column; gap:4px; }
+.msg-bubble {
+  padding: 13px 17px;
+  font-size: 14px;
+  line-height: 1.65;
+  border: 1px solid;
+  position: relative;
+}
+.message.bot .msg-bubble {
+  background: rgba(0,255,136,0.03);
+  border-color: rgba(0,255,136,0.13);
+  color: rgba(255,255,255,0.82);
+  border-radius: 2px 10px 10px 10px;
+}
+.message.user .msg-bubble {
+  background: rgba(201,168,76,0.05);
+  border-color: rgba(201,168,76,0.18);
+  color: rgba(255,255,255,0.82);
+  border-radius: 10px 2px 10px 10px;
+}
+.msg-time {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px;
+  color: rgba(255,255,255,0.18);
+  letter-spacing: 1px;
+}
+.message.user .msg-time { text-align: right; }
+
+/* Speaking indicator on bot message */
+.speaking-msg {
+  display: inline-flex; gap:3px; align-items:center;
+  margin-top: 4px;
+}
+.speaking-dot {
+  width:4px; height:4px; border-radius:50%;
+  background: var(--gold);
+  animation: speakDot 0.6s ease-in-out infinite;
+}
+.speaking-dot:nth-child(2) { animation-delay:0.15s; }
+.speaking-dot:nth-child(3) { animation-delay:0.3s; }
+@keyframes speakDot {
+  0%,100% { opacity:0.2; transform:scaleY(0.5); }
+  50% { opacity:1; transform:scaleY(1.5); }
+}
+
+/* Typing indicator */
+.typing-wrap { display:flex; gap:12px; max-width:78%; animation: msgReveal 0.35s ease-out; }
+.typing-indicator {
+  padding: 13px 17px;
+  background: rgba(0,255,136,0.03);
+  border: 1px solid rgba(0,255,136,0.13);
+  border-radius: 2px 10px 10px 10px;
+  display:flex; gap:5px; align-items:center;
+}
+.typing-dot {
+  width: 5px; height: 5px;
+  border-radius: 50%;
+  background: var(--green);
+  animation: typingDot 1.4s infinite;
+}
+.typing-dot:nth-child(2) { animation-delay: 0.2s; }
+.typing-dot:nth-child(3) { animation-delay: 0.4s; }
+@keyframes typingDot {
+  0%,80%,100% { opacity:0.15; transform:scale(0.7); }
+  40% { opacity:1; transform:scale(1); }
+}
+
+/* ===== INPUT AREA ===== */
+.input-area {
+  padding: 18px 36px;
+  border-top: 1px solid rgba(0,255,136,0.08);
+  background: rgba(4,8,6,0.9);
+  backdrop-filter: blur(12px);
+  flex-shrink: 0;
+}
+.input-wrap {
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+}
+.msg-input {
+  flex: 1;
+  background: rgba(0,255,136,0.025);
+  border: 1px solid rgba(0,255,136,0.18);
+  color: #fff;
+  padding: 13px 17px;
+  font-family: 'Exo 2', sans-serif;
+  font-size: 14px;
+  outline: none;
+  resize: none;
+  max-height: 120px;
+  line-height: 1.5;
+  transition: border-color 0.25s;
+  border-radius: 2px;
+}
+.msg-input:focus { border-color: rgba(0,255,136,0.35); }
+.msg-input::placeholder { color: rgba(255,255,255,0.18); }
+
+/* MIC BUTTON */
+.mic-btn {
+  width: 48px; height: 48px;
+  background: rgba(0,255,136,0.06);
+  border: 1px solid rgba(0,255,136,0.25);
+  color: var(--green);
+  font-size: 20px;
+  cursor: pointer;
+  display: flex; align-items:center; justify-content:center;
+  transition: all 0.2s;
+  border-radius: 4px;
+  position: relative;
+  flex-shrink: 0;
+}
+.mic-btn:hover { background: rgba(0,255,136,0.12); }
+.mic-btn.listening {
+  background: rgba(0,255,136,0.15);
+  border-color: var(--green);
+  box-shadow: 0 0 20px rgba(0,255,136,0.3), 0 0 40px rgba(0,255,136,0.1);
+  animation: micPulse 1s ease-in-out infinite;
+}
+@keyframes micPulse {
+  0%,100% { box-shadow: 0 0 15px rgba(0,255,136,0.3); }
+  50% { box-shadow: 0 0 30px rgba(0,255,136,0.5), 0 0 60px rgba(0,255,136,0.2); }
+}
+
+.send-btn {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 10px; letter-spacing: 2px;
+  padding: 0 24px; height: 48px;
+  background: rgba(0,255,136,0.08);
+  border: 1px solid rgba(0,255,136,0.35);
+  color: var(--green);
+  cursor: pointer;
+  text-transform: uppercase;
+  transition: all 0.2s;
+  white-space: nowrap;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+.send-btn:hover {
+  background: rgba(0,255,136,0.16);
+  box-shadow: 0 0 20px rgba(0,255,136,0.2);
+}
+.send-btn:disabled { opacity:0.3; cursor:not-allowed; }
+
+.input-hint {
+  margin-top: 8px;
+  display: flex; gap:16px;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px; color: rgba(255,255,255,0.15);
+  letter-spacing: 1px;
+}
+.voice-hint { color: rgba(0,255,136,0.35); }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-logo">GAMBLEGUARD</div>
+  <div class="nav-right">
+    <span style="font-family:'Share Tech Mono',monospace;font-size:12px;color:rgba(255,255,255,0.3);" id="patientNameNav"></span>
+    <span class="risk-pill r0" id="riskPillNav">ЗАГРУЗКА</span>
+    <a href="/" style="font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:2px;color:rgba(255,255,255,0.2);text-decoration:none;">← ГЛАВНАЯ</a>
+  </div>
+</nav>
+
+<div class="chat-layout">
+
+  <!-- ROBOT PANEL -->
+  <div class="robot-panel">
+
+    <!-- Robot Character -->
+    <div class="robot-character" id="robotCharacter">
+      <div class="robot-hat">
+        <div class="robot-antenna"></div>
+      </div>
+      <div class="robot-head">
+        <div class="robot-screen" id="robotScreen">
+          <div class="pixel-face" id="pixelFace">
+            <!-- Rendered by JS -->
+          </div>
+        </div>
+        <div class="robot-btn-l"></div>
+        <div class="robot-btn-r"></div>
+        <div class="robot-headphone"></div>
+      </div>
+      <div class="robot-neck"></div>
+      <div class="robot-body">
+        <div class="robot-badge">AI</div>
+      </div>
+      <div class="robot-glow"></div>
+    </div>
+
+    <!-- NOVA label -->
+    <div style="text-align:center;">
+      <div style="font-family:'Orbitron',sans-serif;font-size:13px;letter-spacing:4px;color:var(--green);text-shadow:0 0 15px rgba(0,255,136,0.5);">NOVA</div>
+      <div style="font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:3px;color:rgba(255,255,255,0.2);margin-top:4px;">КПТ-ТЕРАПЕВТ</div>
+    </div>
+
+    <!-- Voice status -->
+    <div class="voice-status">
+      <div class="voice-status-label" id="voiceStatusLabel">РЕЖИМ ГОЛОСА</div>
+      <div class="voice-wave" id="voiceWave">
+        <div class="voice-bar" style="height:4px"></div>
+        <div class="voice-bar" style="height:8px"></div>
+        <div class="voice-bar" style="height:6px"></div>
+        <div class="voice-bar" style="height:12px"></div>
+        <div class="voice-bar" style="height:5px"></div>
+        <div class="voice-bar" style="height:9px"></div>
+        <div class="voice-bar" style="height:7px"></div>
+        <div class="voice-bar" style="height:11px"></div>
+      </div>
+    </div>
+
+    <div class="section-title">ТЕХНИКИ КПТ</div>
+    <div class="technique-list">
+      <button class="technique-btn" onclick="sendTechnique('стоп')">🛑 Техника СТОП</button>
+      <button class="technique-btn" onclick="sendTechnique('триггер')">🎯 Найти триггер</button>
+      <button class="technique-btn" onclick="sendTechnique('мысли')">💭 Анализ мыслей</button>
+      <button class="technique-btn" onclick="sendTechnique('дыхание')">🌬️ Дыхательное</button>
+      <button class="technique-btn" onclick="sendTechnique('альтернативы')">🔄 Альтернативы</button>
+    </div>
+
+    <button class="crisis-btn" onclick="sendCrisis()">🆘 Нужна помощь сейчас</button>
+
+    <div class="hotline-box">
+      <p>📞 8-800-2000-122<br><span>Бесплатно · Анонимно</span></p>
+    </div>
+
+  </div>
+
+  <!-- CHAT -->
+  <div class="chat-main">
+    <div class="messages-area" id="messagesArea"></div>
+    <div class="input-area">
+      <div class="input-wrap">
+        <textarea
+          class="msg-input"
+          id="msgInput"
+          placeholder="Напишите что вас беспокоит..."
+          rows="1"
+          onkeydown="handleKey(event)"
+          oninput="autoResize(this)"
+        ></textarea>
+        <button class="mic-btn" id="micBtn" onclick="toggleMic()" title="Говорить голосом">🎤</button>
+        <button class="send-btn" id="sendBtn" onclick="sendMessage()">ОТПРАВИТЬ</button>
+      </div>
+      <div class="input-hint">
+        <span>ENTER — отправить &nbsp; SHIFT+ENTER — новая строка</span>
+        <span class="voice-hint" id="voiceHintText">🎤 Нажми на микрофон чтобы говорить голосом</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ========== CONFIG ==========
+const riskLevel = (typeof __riskLevel !== 'undefined') ? __riskLevel : 1;
+const patientName = (typeof __patientName !== 'undefined') ? __patientName : 'Пользователь';
+const riskLabel = (typeof __riskLabel !== 'undefined') ? __riskLabel : 'ЗОНА РИСКА';
+
+// Update nav
+document.getElementById('patientNameNav').textContent = patientName;
+const rp = document.getElementById('riskPillNav');
+rp.textContent = riskLabel;
+rp.className = 'risk-pill r' + riskLevel;
+
+// ========== PIXEL FACE ==========
+// Layout: eyes row + gap + mouth row
+// 0=off, 1=on, 2=dim
+const faceIdle = {
+  eyes: [[0,1,1,0, 0, 0,1,1,0]],
+  mouth: [[0,1,0,0, 0, 0,0,1,0],[0,0,1,1, 0, 1,1,0,0]]
+};
+const faceTalk = [
+  [[0,1,1,0, 0, 0,1,1,0],[0,1,1,1, 0, 1,1,1,0]],
+  [[0,1,1,0, 0, 0,1,1,0],[0,0,1,0, 0, 0,1,0,0]],
+  [[0,1,1,0, 0, 0,1,1,0],[0,1,1,1, 0, 1,1,1,0]],
+];
+const faceListening = {
+  eyes: [[0,1,1,1, 0, 1,1,1,0]],
+  mouth: [[0,0,1,0, 0, 0,1,0,0],[0,0,0,0, 0, 0,0,0,0]]
+};
+
+function renderFace(eyeRow, mouthRows) {
+  const face = document.getElementById('pixelFace');
+  face.innerHTML = '';
+  const makeRow = (data) => {
+    const div = document.createElement('div');
+    div.className = 'pixel-row';
+    data.forEach(v => {
+      const px = document.createElement('div');
+      px.className = 'px' + (v===1?' on':v===2?' dim':'');
+      div.appendChild(px);
+    });
+    return div;
+  };
+  const container = document.createElement('div');
+  container.style.cssText = 'display:flex;flex-direction:column;gap:3px;align-items:center;';
+  container.appendChild(makeRow(eyeRow));
+  const gap = document.createElement('div'); gap.style.height='3px';
+  container.appendChild(gap);
+  mouthRows.forEach(r => container.appendChild(makeRow(r)));
+  face.appendChild(container);
+}
+
+// Initial face
+renderFace(faceIdle.eyes[0], faceIdle.mouth);
+
+let talkInterval = null;
+let talkFrame = 0;
+function startTalkAnimation() {
+  stopTalkAnimation();
+  talkInterval = setInterval(() => {
+    const frame = faceTalk[talkFrame % faceTalk.length];
+    renderFace(frame[0], [frame[1]]);
+    talkFrame++;
+  }, 200);
+}
+function stopTalkAnimation() {
+  if (talkInterval) { clearInterval(talkInterval); talkInterval = null; }
+  renderFace(faceIdle.eyes[0], faceIdle.mouth);
+}
+function listeningFace() {
+  stopTalkAnimation();
+  renderFace(faceListening.eyes[0], faceListening.mouth);
+}
+
+// ========== VOICE WAVE ==========
+function setWaveState(state) {
+  const wave = document.getElementById('voiceWave');
+  const label = document.getElementById('voiceStatusLabel');
+  wave.className = 'voice-wave ' + state;
+  if(state==='active') label.textContent = '● СЛУШАЮ...';
+  else if(state==='speaking') label.textContent = '◈ NOVA ГОВОРИТ';
+  else label.textContent = 'РЕЖИМ ГОЛОСА';
+
+  if(state==='active') {
+    animateWaveActive();
+  }
+}
+
+function animateWaveActive() {
+  const bars = document.querySelectorAll('.voice-bar');
+  if(!isListening) return;
+  bars.forEach(b => {
+    const h = 4 + Math.random() * 18;
+    b.style.height = h + 'px';
+  });
+  setTimeout(animateWaveActive, 120);
+}
+function animateWaveSpeaking() {
+  const bars = document.querySelectorAll('.voice-bar');
+  if(!isSpeaking) return;
+  bars.forEach(b => {
+    const h = 4 + Math.random() * 16;
+    b.style.height = h + 'px';
+  });
+  setTimeout(animateWaveSpeaking, 100);
+}
+
+// ========== CHAT STATE ==========
+let chatHistory = [];
+let isTyping = false;
+let isListening = false;
+let isSpeaking = false;
+let recognition = null;
+
+const greetings = {
+  0: `Привет, ${patientName}! Я NOVA — твой ИИ-помощник. По диагностике у тебя **нет признаков зависимости** — отлично! Я здесь, чтобы помочь сохранить это состояние. О чём хочешь поговорить?`,
+  1: `Привет, ${patientName}. Я NOVA. Диагностика показала, что ты находишься **в зоне риска**. Это важный сигнал — ты сделал правильный шаг, придя сюда. Расскажи, как часто ты думаешь об игре?`,
+  2: `Привет, ${patientName}. Я NOVA. Результаты показывают **среднюю степень зависимости**. Понимаю, это непросто. Мы будем работать вместе, шаг за шагом. Когда последний раз ты чувствовал сильную тягу?`,
+  3: `Привет, ${patientName}. Я NOVA. Диагностика выявила **тяжёлую зависимость**. Я рядом и готова помочь прямо сейчас. Ты уже сделал важный шаг. Есть ли рядом кто-то, кому ты доверяешь?`
+};
+
+function formatTime() {
+  return new Date().toLocaleTimeString('ru', {hour:'2-digit',minute:'2-digit'});
+}
+
+function addMessage(role, text, speakIt=false) {
+  const area = document.getElementById('messagesArea');
+  const div = document.createElement('div');
+  div.className = 'message ' + role;
+  const avatar = role === 'bot' ? 'AI' : 'TЫ';
+  const cleanText = text.replace(/\*\*(.*?)\*\*/g, '<strong style="color:#fff">$1</strong>');
+
+  div.innerHTML = `
+    <div class="msg-avatar">${avatar}</div>
+    <div class="msg-content">
+      <div class="msg-bubble">${cleanText}</div>
+      <div class="msg-time">${formatTime()}</div>
+    </div>`;
+
+  area.appendChild(div);
+  area.scrollTop = area.scrollHeight;
+
+  if(role === 'bot' && speakIt) {
+    speakText(text.replace(/\*\*(.*?)\*\*/g, '$1'));
+  }
+  return div;
+}
+
+function showTyping() {
+  const area = document.getElementById('messagesArea');
+  const div = document.createElement('div');
+  div.className = 'typing-wrap';
+  div.id = 'typingMsg';
+  div.innerHTML = `
+    <div class="msg-avatar" style="width:34px;height:34px;background:rgba(0,255,136,0.08);border:1px solid rgba(0,255,136,0.25);display:flex;align-items:center;justify-content:center;font-family:'Share Tech Mono',monospace;font-size:12px;color:var(--green);border-radius:4px;">AI</div>
+    <div class="typing-indicator">
+      <div class="typing-dot"></div>
+      <div class="typing-dot"></div>
+      <div class="typing-dot"></div>
+    </div>`;
+  area.appendChild(div);
+  area.scrollTop = area.scrollHeight;
+}
+
+function hideTyping() {
+  const t = document.getElementById('typingMsg');
+  if(t) t.remove();
+}
+
+// ========== SEND MESSAGE ==========
+async function sendMessage() {
+  const input = document.getElementById('msgInput');
+  const text = input.value.trim();
+  if (!text || isTyping) return;
+
+  input.value = '';
+  input.style.height = 'auto';
+  addMessage('user', text);
+  chatHistory.push({role:'user', content:text});
+
+  isTyping = true;
+  document.getElementById('sendBtn').disabled = true;
+  showTyping();
+
+  try {
+    const resp = await fetch('/api/chat', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({message:text, history:chatHistory.slice(-10)})
+    });
+    const data = await resp.json();
+    hideTyping();
+    addMessage('bot', data.reply, true);
+    chatHistory.push({role:'assistant', content:data.reply});
+  } catch(e) {
+    hideTyping();
+    const fallback = 'Произошла ошибка соединения. Попробуй ещё раз.';
+    addMessage('bot', fallback, true);
+  }
+
+  isTyping = false;
+  document.getElementById('sendBtn').disabled = false;
+  document.getElementById('msgInput').focus();
+}
+
+function sendTechnique(type) {
+  const msgs = {
+    'стоп': 'Проведи со мной технику СТОП',
+    'триггер': 'Помоги найти мои триггеры к игре',
+    'мысли': 'Хочу проанализировать свои мысли об игре',
+    'дыхание': 'Проведи меня через дыхательное упражнение',
+    'альтернативы': 'Какие есть альтернативы когда хочется играть?'
+  };
+  document.getElementById('msgInput').value = msgs[type] || type;
+  sendMessage();
+}
+
+function sendCrisis() {
+  document.getElementById('msgInput').value = 'Мне очень плохо, я не могу справиться с желанием играть прямо сейчас. Мне нужна помощь.';
+  sendMessage();
+}
+
+function handleKey(e) {
+  if(e.key==='Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+}
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+}
+
+// ========== SPEECH SYNTHESIS via ElevenLabs ==========
+let currentAudio = null;
+
+async function speakText(text) {
+  // Stop any current audio
+  if (currentAudio) {
+    currentAudio.pause();
+    currentAudio = null;
+  }
+
+  try {
+    // Call our backend proxy (keeps API key safe on server)
+    const resp = await fetch('/api/tts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: text })
+    });
+
+    if (!resp.ok) throw new Error('TTS failed');
+
+    const blob = await resp.blob();
+    const url = URL.createObjectURL(blob);
+    currentAudio = new Audio(url);
+
+    currentAudio.onplay = () => {
+      isSpeaking = true;
+      setWaveState('speaking');
+      startTalkAnimation();
+      animateWaveSpeaking();
+    };
+    currentAudio.onended = () => {
+      isSpeaking = false;
+      setWaveState('');
+      stopTalkAnimation();
+      URL.revokeObjectURL(url);
+    };
+    currentAudio.onerror = () => {
+      isSpeaking = false;
+      setWaveState('');
+      stopTalkAnimation();
+    };
+
+    await currentAudio.play();
+
+  } catch(e) {
+    console.warn('ElevenLabs TTS error, falling back to browser TTS:', e);
+    // Fallback to browser TTS if API fails
+    if (window.speechSynthesis) {
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = 'ru-RU';
+      utter.rate = 0.9;
+      utter.onstart = () => { isSpeaking=true; setWaveState('speaking'); startTalkAnimation(); animateWaveSpeaking(); };
+      utter.onend = () => { isSpeaking=false; setWaveState(''); stopTalkAnimation(); };
+      window.speechSynthesis.speak(utter);
+    }
+  }
+}
+
+// ========== SPEECH RECOGNITION (STT) ==========
+function toggleMic() {
+  if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+    addMessage('bot', 'К сожалению, ваш браузер не поддерживает распознавание голоса. Попробуйте Chrome или Edge.', false);
+    return;
+  }
+  if (isListening) {
+    stopListening();
+  } else {
+    startListening();
+  }
+}
+
+function startListening() {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  recognition = new SpeechRecognition();
+  recognition.lang = 'ru-RU';
+  recognition.continuous = false;
+  recognition.interimResults = true;
+
+  recognition.onstart = () => {
+    isListening = true;
+    document.getElementById('micBtn').classList.add('listening');
+    document.getElementById('micBtn').textContent = '⏹';
+    document.getElementById('voiceHintText').textContent = '🔴 Говорите... нажмите ещё раз чтобы остановить';
+    setWaveState('active');
+    listeningFace();
+  };
+
+  recognition.onresult = (e) => {
+    let interim = '';
+    let final = '';
+    for(let i = e.resultIndex; i < e.results.length; i++) {
+      if(e.results[i].isFinal) final += e.results[i][0].transcript;
+      else interim += e.results[i][0].transcript;
+    }
+    document.getElementById('msgInput').value = final || interim;
+    autoResize(document.getElementById('msgInput'));
+  };
+
+  recognition.onend = () => {
+    isListening = false;
+    document.getElementById('micBtn').classList.remove('listening');
+    document.getElementById('micBtn').textContent = '🎤';
+    document.getElementById('voiceHintText').textContent = '🎤 Нажми на микрофон чтобы говорить голосом';
+    setWaveState('');
+    stopTalkAnimation();
+    const val = document.getElementById('msgInput').value.trim();
+    if(val) sendMessage();
+  };
+
+  recognition.onerror = (e) => {
+    console.warn('Speech error:', e.error);
+    isListening = false;
+    document.getElementById('micBtn').classList.remove('listening');
+    document.getElementById('micBtn').textContent = '🎤';
+    setWaveState('');
+    stopTalkAnimation();
+  };
+
+  recognition.start();
+}
+
+function stopListening() {
+  if(recognition) recognition.stop();
+}
+
+// ========== INIT ==========
+window.onload = () => {
+  setTimeout(() => {
+    addMessage('bot', greetings[riskLevel], true);
+    chatHistory.push({role:'assistant', content:greetings[riskLevel]});
+  }, 600);
+};
+</script>
+</body>
+</html>
